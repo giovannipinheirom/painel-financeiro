@@ -491,6 +491,7 @@ function fisAplicar(d, o){
   if(o.t==='cel'){ const l=a.linhas[o.r]; while(l.length<a.cab.length) l.push(''); l[o.c]=o.para; }
   else if(o.t==='lin+') a.linhas.splice(o.pos==null ? a.linhas.length : o.pos, 0, o.linha.slice());
   else if(o.t==='lin-') a.linhas.splice(o.r, 1);
+  else if(o.t==='ord') a.linhas = o.ordem.map(i=>a.linhas[i]);
   else if(o.t==='cab') a.cab[o.c]=o.para;
   else if(o.t==='col+'){ const p=o.pos==null ? a.cab.length : o.pos; a.cab.splice(p,0,o.nome); a.linhas.forEach(l=>{ while(l.length<p) l.push(''); l.splice(p,0,''); }); }
   else if(o.t==='col-'){ a.cab.splice(o.c,1); a.linhas.forEach(l=>l.splice(o.c,1)); }
@@ -847,7 +848,17 @@ function fisAbrirFiltro(th){
       if(cb.dataset.todos!=null){ vis.forEach(v=>cb.checked ? ffm.marc.add(v) : ffm.marc.delete(v)); fisFiltroLista(); }
       else { const v = ffm.vals[+cb.dataset.i]; cb.checked ? ffm.marc.add(v) : ffm.marc.delete(v); fisFiltroTodos(); } });
     d.addEventListener('click', e=>{ const b = e.target.closest('[data-fm]'); if(!b) return; const o = b.dataset.fm, c = ffm.c;
-      if(o==='az' || o==='za'){ fs.ord = { c, dir: o==='az' ? 1 : -1 }; fisFecharFiltro(); return fisDesenharTipo(); }
+      if(o==='az' || o==='za'){ const dir = o==='az' ? 1 : -1; fisFecharFiltro();
+        // na versão atual, classifica as linhas de verdade e salva (como no Excel); nas antigas, só a tela
+        const a = fisAbaObj();
+        if(a && fisPodeEditar()){
+          const ordem = a.linhas.map((_,i)=>i).sort((x,y)=>dir*fisComparar(a.linhas[x][c], a.linhas[y][c]) || x-y);
+          fs.ord = null; fs.sel = null;
+          if(ordem.every((v,i)=>v===i)) return toast('A planilha já está nessa ordem.');
+          fisMudar([{ t:'ord', a:a.nome, ordem, col:a.cab[c], rot:`Classificada por ${a.cab[c]} (${dir>0?'A a Z':'Z a A'})` }]);
+          return toast(`Planilha classificada por ${a.cab[c]} (${dir>0?'crescente':'decrescente'})`);
+        }
+        fs.ord = { c, dir }; return fisDesenharTipo(); }
       if(o==='limpar'){ delete fs.colf[c]; if(fs.ord && fs.ord.c===c) fs.ord = null; fisFecharFiltro(); return fisDesenharTipo(); }
       if(o==='cancelar') return fisFecharFiltro();
       if(o==='renomear'){ fisFecharFiltro(); return fisRenomearCol(c); }
@@ -861,8 +872,8 @@ function fisAbrirFiltro(th){
   }
   const tem = !!fs.colf[c] || (fs.ord && fs.ord.c===c);
   ffm.el.innerHTML = `<div class="fmh">${esc(a.cab[c])}</div>
-    <button type="button" class="fmb" data-fm="az">↑ Classificar de A a Z</button>
-    <button type="button" class="fmb" data-fm="za">↓ Classificar de Z a A</button>
+    <button type="button" class="fmb" data-fm="az">↑ Classificar do menor para o maior (A a Z)</button>
+    <button type="button" class="fmb" data-fm="za">↓ Classificar do maior para o menor (Z a A)</button>
     ${tem ? '<button type="button" class="fmb" data-fm="limpar">✕ Limpar filtro desta coluna</button>' : ''}
     ${ed ? '<button type="button" class="fmb" data-fm="renomear">✎ Renomear coluna</button>' : ''}
     <input class="fmq" type="search" placeholder="Pesquisar" autocomplete="off">

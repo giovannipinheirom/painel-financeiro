@@ -62,6 +62,12 @@ function aplicar(d, o) {
     const [l] = a.linhas.splice(r, 1);
     return { aba: a.nome, de: l.filter(Boolean).slice(0, 3).join(' · '), para: '' };
   }
+  if (t === 'ord') { // classifica as linhas (como o Classificar do Excel): recebe a nova ordem das linhas
+    const a = acharAba(d, o.a), n = a.linhas.length, ord = o.ordem;
+    if (!Array.isArray(ord) || ord.length !== n || new Set(ord).size !== n || ord.some(i => !Number.isInteger(i) || i < 0 || i >= n)) throw new HttpError(409, MUDOU);
+    a.linhas = ord.map(i => a.linhas[i]);
+    return { aba: a.nome, de: '', para: texto(o.col, 120) };
+  }
   if (t === 'cab') { // renomeia coluna
     const a = acharAba(d, o.a), c = idx(o.c, a.cab.length), para = texto(o.para, 120);
     if (a.cab[c] !== o.de) throw new HttpError(409, MUDOU);
