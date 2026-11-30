@@ -454,7 +454,6 @@ function fisDesenharTipo(){
           return `<tr data-r="${r}" class="${X.cls[r]?'r-'+X.cls[r]:''}${X.valida[r]?'':' extra'}">${a.cab.map((_,i)=>celula(l, r, i)).join('')}${ed?'<td class="fisdel"><button type="button" class="fisx" data-del title="Remover esta empresa da aba">×</button></td>':''}</tr>`; }).join('')
       }</tbody></table></div>${filtradas.length>FIS_LIM_RENDER?`<small class="hint">Mostrando ${FIS_LIM_RENDER} de ${filtradas.length.toLocaleString('pt-BR')} linhas. Use a busca ou os filtros para achar o resto.</small>`:''}`
       : `<div class="nodata">${a.linhas.length ? 'Nenhuma linha com esses filtros.' : 'Esta aba ainda não tem empresas.'+(ed?' Use “+ Empresa” para adicionar.':'')}</div>`}
-      ${temStatus ? `<small class="hint">${X.matriz ? 'Os números contam cada declaração; clicar num número mostra as empresas que têm pelo menos uma nessa situação. ' : ''}${fisLegenda(fs.tipo, X)}</small>` : ''}
     </div>`;
   const sc = $('fisView').querySelector('.fisscroll'); if(sc && rol){ sc.scrollTop = rol[0]; sc.scrollLeft = rol[1]; }
   // a barra de meses mostra o mês aberto
@@ -462,12 +461,6 @@ function fisDesenharTipo(){
   if(on) barra.scrollLeft = on.offsetLeft - barra.clientWidth/2 + on.offsetWidth/2;
   // a célula selecionada continua marcada depois de redesenhar
   if(fisSelOk()) fisTd(fs.sel.r, fs.sel.c).classList.add('sel');
-}
-function fisLegenda(tipo, X){
-  if(!X.P) return 'A situação é lida das colunas com status (ok, pago, entregue, pendente, atrasado…).';
-  if(tipo==='obrigacoes') return 'Data na célula = entregue. Dispensada, Sem I.E, Matriz ou Simples = não se aplica. Célula em branco = falta entregar.';
-  if(tipo==='fechamento') return 'Enviado e Sem Movimento contam como concluídos; em branco (não apurada), Apurado e Conferido como em andamento; Apuração Suspensa, Próxima Apuração e Não é nossa ficam à parte. Status em branco = ainda não apurada. Linha verde = enviada.';
-  return 'Enviado conta como concluído; Salvo, Emitido e status em branco como a enviar (exceto quem paga em débito automático, que fica à parte); Ocorrência à parte. Linha verde = enviado.';
 }
 function fisAbasLateral(){
   const box = $('sbFisAbas'), v = fs.tipo ? fisVersao() : null;
