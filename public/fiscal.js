@@ -444,6 +444,7 @@ function fisDesenharTipo(){
       </div>
       <div class="fisacoes">
         ${ed ? bt('data-novalin', '+ Empresa', 'Adiciona uma empresa nesta aba') + bt('data-edaba', 'Colunas e aba', 'Renomear ou excluir a aba, criar ou apagar colunas') : ''}
+        ${ed ? bt('data-desfazer', '↶ Desfazer', 'Desfaz a última alteração (Ctrl+Z)') + bt('data-refazer', '↷ Refazer', 'Refaz o que foi desfeito (Ctrl+Y)') : ''}
         ${bt('data-log', 'Alterações', 'O que foi mudado aqui no site, por data')}
         ${bt('data-baixar', 'Baixar Excel', 'Baixa todas as abas numa planilha .xlsx')}
         <span class="fisinfo"><span id="fisSalvo">${fisTextoSalvo()}</span>${esc(v.arquivo)} · ${esc(dataBR(v.editadoEm || v.enviadoEm))}</span>
@@ -489,7 +490,7 @@ function fisAplicar(d, o){
   const aba = n => { const a = d.abas.find(x=>x.nome===n); if(!a) throw new Error(`A aba "${n}" não existe mais.`); return a; };
   const a = o.t==='aba+' ? null : aba(o.a);
   if(o.t==='cel'){ const l=a.linhas[o.r]; while(l.length<a.cab.length) l.push(''); l[o.c]=o.para; }
-  else if(o.t==='lin+') a.linhas.splice(o.pos==null ? a.linhas.length : o.pos, 0, o.linha.slice());
+  else if(o.t==='lin+') a.linhas.splice(o.pos==null ? a.linhas.length : o.pos, 0, a.cab.map((_,i)=>String(o.linha[i]==null ? '' : o.linha[i])));
   else if(o.t==='lin-') a.linhas.splice(o.r, 1);
   else if(o.t==='ord') a.linhas = o.ordem.map(i=>a.linhas[i]);
   else if(o.t==='cab') a.cab[o.c]=o.para;
@@ -500,10 +501,52 @@ function fisAplicar(d, o){
   else if(o.t==='aba~'){ if(o.para!==a.nome && d.abas.some(x=>x.nome===o.para)) throw new Error(`Já existe uma aba chamada "${o.para}".`); a.nome=o.para; }
   else if(o.t==='aba-'){ if(d.abas.length<2) throw new Error('A planilha precisa ter pelo menos uma aba.'); d.abas.splice(d.abas.indexOf(a),1); }
 }
-function fisMudar(ops, depois){
+/* ---------- desfazer / refazer (Ctrl+Z / Ctrl+Y) ----------
+   cada alteração guarda as operações que a desfazem; desfazer também é uma alteração salva normalmente */
+function fisInverso(d, o){
+  const a = o.t==='aba+' ? null : d.abas.find(x=>x.nome===o.a); if(o.t!=='aba+' && !a) return null;
+  const rot = 'Desfeito · '+String(o.rot||'').replace(/^(Desfeito|Refeito) · /,'');
+  if(o.t==='cel'){ const l = a.linhas[o.r]; if(!l) return null; const depois = l.slice(); while(depois.length<a.cab.length) depois.push(''); depois[o.c] = o.para;
+    return { t:'cel', a:o.a, r:o.r, c:o.c, antes:depois, para:l[o.c]||'', rot }; }
+  if(o.t==='lin+'){ const pos = o.pos==null ? a.linhas.length : o.pos; return { t:'lin-', a:o.a, r:pos, antes:a.cab.map((_,i)=>String(o.linha[i]==null ? '' : o.linha[i])), rot }; }
+  if(o.t==='lin-'){ const l = a.linhas[o.r]; return l && l.some(Boolean) ? { t:'lin+', a:o.a, pos:o.r, linha:l.slice(), rot } : null; }
+  if(o.t==='cab') return { t:'cab', a:o.a, c:o.c, de:o.para, para:o.de, rot };
+  if(o.t==='col+') return { t:'col-', a:o.a, c:o.pos==null ? a.cab.length : o.pos, de:o.nome, rot };
+  if(o.t==='ord'){ const inv = []; o.ordem.forEach((v,k)=>{ inv[v] = k; }); return { t:'ord', a:o.a, ordem:inv, col:o.col, rot }; }
+  if(o.t==='aba+') return { t:'aba-', a:o.a, rot };
+  if(o.t==='aba~') return { t:'aba~', a:o.para, para:o.a, rot };
+  if(o.t==='aba-') return { t:'aba+', a:o.a, titulo:a.titulo.slice(), cab:a.cab.slice(), linhas:a.linhas.map(l=>a.cab.map((_,i)=>l[i]||'')), rot }; // volta no fim da barra de abas
+  if(o.t==='col-'){ // recria a coluna e devolve o conteúdo de cada linha
+    const grupo = [{ t:'col+', a:o.a, pos:o.c, nome:o.de, rot }];
+    a.linhas.forEach((l,r)=>{ const v = l[o.c]||''; if(!v) return; const antes = l.slice(); antes.splice(o.c, 1); while(antes.length<o.c) antes.push(''); antes.splice(o.c, 0, ''); // a linha logo depois de recriar a coluna (vazia)
+      grupo.push({ t:'cel', a:o.a, r, c:o.c, antes, para:v, rot }); });
+    return grupo; }
+  return null;
+}
+function fisHist(tipo){ const v = fisVersao(); fs.hist = fs.hist || {};
+  if(!fs.hist[tipo] || fs.hist[tipo].v!==(v && v.id)) fs.hist[tipo] = { v:v && v.id, undo:[], redo:[] }; return fs.hist[tipo]; }
+function fisDesfazer(refazer){
+  if(!fisPodeEditar()) return;
+  const H = fisHist(fs.tipo), pilha = refazer ? H.redo : H.undo, ent = pilha.pop();
+  if(!ent) return toast(refazer ? 'Nada para refazer.' : 'Nada para desfazer.');
+  if(!ent.ops) return toast('Essa alteração não pode ser desfeita.');
+  const ops = ent.ops.map(o=>({ ...o, rot:(refazer ? 'Refeito · ' : 'Desfeito · ')+String(o.rot||'').replace(/^(Desfeito|Refeito) · /,'') }));
+  const ult = ops[ops.length-1], alvo = ult.t==='aba-' ? null : ult.t==='aba~' ? ult.para : ult.a;
+  fisMudar(ops, ()=>{ fs.aba[fs.tipo] = alvo; fs.sel = null; fs.selFim = null; }, refazer ? 'refazer' : 'desfazer');
+  // seleciona a(s) célula(s) que voltaram
+  const cels = ops.filter(o=>o.t==='cel');
+  if(cels.length && fisTd(cels[0].r, cels[0].c)){ fisSel(cels[0].r, cels[0].c);
+    if(cels.length>1){ const z = cels[cels.length-1]; if(fisTd(z.r, z.c)) fisSel(z.r, z.c, false, true); } }
+  toast((refazer ? 'Refeito' : 'Desfeito')+(cels.length>1 ? ` (${fisN(cels.length)} células)` : ''));
+}
+function fisMudar(ops, depois, modo){
   const tipo = fs.tipo, v = fisVersao(), D = fs.dados[tipo];
   if(!v || !fisPodeEditar()) return toast('Só a versão atual pode ser editada.');
-  try{ ops.forEach(o=>fisAplicar(v.dados, o)); }catch(e){ return toast(e.message); }
+  const H = fisHist(tipo), inv = [];
+  try{ for(const o of ops){ inv.push(fisInverso(v.dados, o)); fisAplicar(v.dados, o); } }catch(e){ return toast(e.message); }
+  const ent = { ops: inv.includes(null) ? null : inv.reverse().flat() };
+  if(modo==='desfazer') H.redo.push(ent); else { H.undo.push(ent); if(!modo) H.redo = []; }
+  if(H.undo.length>200) H.undo.shift();
   fisAnalises = new WeakMap();
   const resumo = fisResumo(v.dados, tipo); v.resumo = resumo; if(D.historico[0]) D.historico[0].resumo = resumo;
   if(depois) depois();
@@ -519,7 +562,7 @@ function fisMudar(ops, depois){
     }catch(e){
       // a cópia daqui ficou diferente da do servidor: descarta o que estava na fila e busca de novo
       fisGer++; fs.erroSalvar = true; falha(e);
-      if(!e.silent){ D.versoes.delete(v.id); await fisCarregarTipo(tipo); }
+      if(!e.silent){ D.versoes.delete(v.id); if(fs.hist) delete fs.hist[tipo]; await fisCarregarTipo(tipo); }
     }
     fs.salvando--; fisAtualizarSalvo();
   });
@@ -694,9 +737,15 @@ function fisSalto(dr, dc, estender){
   else { while(ok(i, c) && !tem(i, c)){ i += dr; c += dc; } if(!ok(i, c)){ i -= dr; c -= dc; } }
   fisSel(vis[i], c, true, estender);
 }
+// um campo de texto visível com o cursor (os de janelas fechadas não contam)
+const fisCampoAtivo = () => { const el = document.activeElement; return !!(el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.offsetParent!==null); };
 const fisTeclado = () => !$('v-fiscal').hidden && fs.tipo && fisPodeEditar() && (!fed.el || fed.el.hidden) && !document.querySelector('.modal:not([hidden])')
-  && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) && fisSelOk();
+  && !fisCampoAtivo() && fisSelOk();
 document.addEventListener('keydown', e=>{
+  if((e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key) && !$('v-fiscal').hidden && fs.tipo && fisPodeEditar()
+     && (!fed.el || fed.el.hidden) && !document.querySelector('.modal:not([hidden])') && !fisCampoAtivo()){
+    e.preventDefault(); return fisDesfazer(/y/i.test(e.key) || e.shiftKey);
+  }
   if(!fisTeclado()) return;
   const { r, c } = fs.sel, k = e.key, mod = e.ctrlKey || e.metaKey || e.altKey;
   const mov = { ArrowDown:[1,0], ArrowUp:[-1,0], ArrowRight:[0,1], ArrowLeft:[0,-1] }[k];
@@ -776,7 +825,7 @@ function fisModal(titulo, sub, html, ok='Salvar', nao='Cancelar'){
     $('mFis').hidden = false;
     const f = $('fFis');
     const tecla = e => { if(e.key==='Escape' && $('mConf').hidden) fim(false); };
-    const fim = v => { $('mFis').hidden = true; f.onsubmit = null; $('fisMNo').onclick = null; $('fisMC').onclick = null; document.removeEventListener('keydown', tecla); res(v); };
+    const fim = v => { if($('mFis').contains(document.activeElement)) document.activeElement.blur(); $('mFis').hidden = true; f.onsubmit = null; $('fisMNo').onclick = null; $('fisMC').onclick = null; document.removeEventListener('keydown', tecla); res(v); };
     f.onsubmit = e => { e.preventDefault(); fim(true); };
     $('fisMNo').onclick = () => fim(false);
     $('fisMC').onclick = e => { const b = e.target.closest('[data-acao]'); if(b){ e.preventDefault(); fim(b.dataset.acao); } };
@@ -1025,6 +1074,8 @@ $('fisView').addEventListener('click', e=>{
   if(e.target.closest('[data-novalin]')) return fisNovaLinha();
   if(e.target.closest('[data-edaba]')) return fisEditarAba();
   if(e.target.closest('[data-log]')) return fisLog();
+  if(e.target.closest('[data-desfazer]')) return fisDesfazer(false);
+  if(e.target.closest('[data-refazer]')) return fisDesfazer(true);
   if(e.target.closest('[data-baixar]')) return fisBaixar();
   if(e.target.closest('[data-zero]')) return fisComecarZero();
   const del = e.target.closest('[data-del]'); if(del) return fisRemoverLinha(+del.closest('tr').dataset.r);
