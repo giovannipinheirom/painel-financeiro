@@ -123,6 +123,8 @@ function fisCelula(c){
     if(/"/.test(z) && !/R\$/.test(z)){ try{ return XLSX.SSF.format(z, v); }catch(e){} } // formatos como 00"/"00"/"0000
     if(/%/.test(z)) return (v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
     if(/R\$|0[.,]00|#,##0/.test(z)){ const dec = /0[.,]0/.test(z) ? 2 : 0; return (/R\$/.test(z)?'R$ ':'')+v.toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec}); }
+    // com formato próprio (ex.: "0"), mostra o que o Excel mostra: 149,43 formatado como inteiro aparece 149
+    if(z && z!=='General' && c.w!=null && String(c.w).trim()) return String(c.w).trim().replace(/[.,]/g, ch=>ch===','?'.':',');
     return Number.isInteger(v) ? String(v) : v.toLocaleString('pt-BR',{maximumFractionDigits:2});
   }
   return c.w ? String(c.w).trim() : String(c.v).trim();
