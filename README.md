@@ -23,9 +23,10 @@ Para começar, importe a planilha uma vez: baixe do SharePoint (**Arquivo → Sa
 ### Editar no site (sem precisar mais da planilha)
 A versão atual é editada direto na tabela, e tudo é salvo na hora:
 - **Clique em qualquer célula** para editar. Nas colunas de situação (STATUS, ou as declarações nas obrigações) aparece a lista de opções coloridas — Enviado, Apurado, Sem Movimento, Ocorrência, "Entregue hoje" etc. — além das que já estão em uso. Nas outras colunas (responsável, tributação…) aparecem os valores já usados, ou é só digitar. **Enter** salva, **Esc** cancela, **Tab** vai para a célula ao lado.
+- **Filtro como no Excel**: a setinha no título de cada coluna abre a lista de valores para marcar e desmarcar (com pesquisa, "(Vazias)" e "Selecionar tudo"), além de classificar de A a Z / Z a A e renomear a coluna.
 - **+ Empresa** adiciona uma empresa na aba aberta; o **×** no fim da linha remove.
 - **+ Novo mês** cria a aba do mês seguinte (ex.: `112026` → `122026`) copiando as empresas e colunas. As situações voltam para em branco, menos as permanentes (Dispensada, Sem I.E, Matriz, Simples, Suspensa, Não é nossa, Débito automático).
-- **Colunas e aba**: renomear ou excluir a aba, criar ou apagar colunas. Para renomear uma coluna, clique no título dela.
+- **Colunas e aba**: renomear ou excluir a aba, criar ou apagar colunas. Para renomear uma coluna, use a setinha no título dela.
 - **Alterações** mostra o que foi mudado no site (de → para, com data). **Baixar Excel** gera um .xlsx com todas as abas.
 
 Versões antigas do histórico ficam só para consulta. Se duas pessoas mudarem a mesma linha ao mesmo tempo, o site avisa e recarrega a planilha em vez de sobrescrever. Importar uma planilha nova substitui a versão editada (que continua no histórico).

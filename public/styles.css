@@ -1639,3 +1639,25 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 /* fiscal: célula selecionada (navegação pelo teclado, como no Excel) */
 .fistab td.sel{box-shadow:inset 0 0 0 2px var(--tint)!important;background:var(--tint-cl)}
 .fistab.ed{user-select:none;-webkit-user-select:none}
+
+/* fiscal: filtro de coluna como no Excel */
+.fistab th[data-c]{cursor:pointer;user-select:none}
+.fistab th .thw{display:inline-flex;align-items:center;gap:6px}
+.fisseta{font-style:normal;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px;line-height:15px;background:var(--card)}
+.fistab th[data-c]:hover .fisseta{border-color:var(--tint);color:var(--tint)}
+.fistab th.filt{color:var(--tint)}
+.fistab th.filt .fisseta{background:var(--tint);border-color:var(--tint);color:#fff}
+.fisfm{gap:4px}
+.fisfm .fmh{font-size:12px;font-weight:600;color:var(--muted);padding:2px 6px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fisfm .fmb{border:0;background:none;text-align:left;font:inherit;font-size:13px;color:var(--ink);padding:6px 8px;border-radius:8px;cursor:pointer}
+.fisfm .fmb:hover{background:var(--tint-cl)}
+.fisfm .fmq{margin-top:4px}
+.fisfm .fml{overflow-y:auto;min-height:80px;max-height:260px;flex:1 1 auto;border:1px solid var(--line);border-radius:10px;padding:4px}
+.fisfm .fmi{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fisfm .fmi:hover{background:var(--tint-cl)}
+.fisfm .fmi input{accent-color:var(--tint);flex:none;width:15px;height:15px}
+.fisfm .fmi.todos{font-weight:600}
+.fisfm .fmv{font-size:12.5px;color:var(--muted);padding:8px}
+.fisfm .fmact{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
+.fisfm{overflow-y:auto}
+.fisfm > *{flex:none}
