@@ -448,7 +448,6 @@ function fisDesenharTipo(){
         ${bt('data-baixar', 'Baixar Excel', 'Baixa todas as abas numa planilha .xlsx')}
         <span class="fisinfo"><span id="fisSalvo">${fisTextoSalvo()}</span>${esc(v.arquivo)} · ${esc(dataBR(v.editadoEm || v.enviadoEm))}</span>
       </div>
-      ${ed ? '<small class="hint fisdica">Funciona como no Excel: clique numa célula para selecionar e ande com as setas. Para editar, clique de novo, aperte Enter ou comece a digitar. Enter salva e desce, Tab vai para a direita, Esc cancela, Delete apaga, Ctrl+C / Ctrl+V copiam e colam.</small>' : ''}
       ${filtradas.length ? `<div class="fisscroll"><table class="fistab${ed?' ed':''}"><thead><tr>${a.cab.map((h,i)=>`<th data-c="${i}" class="${X.money.includes(i)?'num':''}${fs.colf[i]||(fs.ord&&fs.ord.c===i)?' filt':''}" title="Filtrar e ordenar"><span class="thw">${esc(h)}<i class="fisseta">${fs.ord&&fs.ord.c===i ? (fs.ord.dir>0?'↑':'↓') : ''}${fs.colf[i]?'⏷':'▾'}</i></span></th>`).join('')}${ed?'<th class="fisdel"></th>':''}</tr></thead><tbody>${
         filtradas.slice(0, FIS_LIM_RENDER).map(r=>{ const l=a.linhas[r];
           return `<tr data-r="${r}" class="${X.cls[r]?'r-'+X.cls[r]:''}${X.valida[r]?'':' extra'}">${a.cab.map((_,i)=>celula(l, r, i)).join('')}${ed?'<td class="fisdel"><button type="button" class="fisx" data-del title="Remover esta empresa da aba">×</button></td>':''}</tr>`; }).join('')
