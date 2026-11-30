@@ -1724,3 +1724,4 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fdok{font-size:13px;color:var(--muted);padding:10px 2px}
 @media (max-width:600px){ .fdash{padding:14px} .fdk b{font-size:20px} .fdrow{grid-template-columns:minmax(80px,40%) 1fr auto} }
 :root[data-theme="dark"] .fdv em{color:#ffc069}
+.fisrow[hidden]{display:none!important}

@@ -18,7 +18,7 @@ O Fiscal tem três controles, cada um com a sua planilha:
 - **Fechamento fiscal** (`Fechamento Fiscal_V2.xlsx`)
 - **Obrigações acessórias** (`Controle de Declarações - 2025.xlsx`)
 
-Para começar, importe a planilha uma vez: baixe do SharePoint (**Arquivo → Salvar como → Baixar uma cópia**) e arraste no quadro do controle. Todas as abas visíveis são lidas (as ocultas ficam de fora), e a versão nova vira a atual. As 20 últimas versões ficam no histórico. Também dá para **começar sem planilha** (o site cria a aba do mês com as colunas padrão).
+Para começar, a planilha foi importada uma vez (a área de importar agora fica escondida: as planilhas são fixas no site e cada mês é criado com **+ Novo mês**). Na importação, a planilha era baixada baixe do SharePoint (**Arquivo → Salvar como → Baixar uma cópia**) e arraste no quadro do controle. Todas as abas visíveis são lidas (as ocultas ficam de fora), e a versão nova vira a atual. As 20 últimas versões ficam no histórico. Também dá para **começar sem planilha** (o site cria a aba do mês com as colunas padrão).
 
 ### Editar no site (sem precisar mais da planilha)
 A versão atual é editada direto na tabela, e tudo é salvo na hora:

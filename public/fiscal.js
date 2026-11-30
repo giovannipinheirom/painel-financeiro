@@ -294,7 +294,7 @@ async function fisCarregarHome(){
 function fisDash(t){
   const T = FIS_TIPOS[t], x = fs.resumos[t], D = fs.dados[t], M = FIS_DASH[t];
   const cab = (meta) => `<div class="fdh"><div class="av" style="--c:${T.cor}">${ICON[T.ic]}</div><div class="fdt"><h2>${esc(T.nome)}</h2><div class="meta">${meta}</div></div><a class="btn sm" href="#fiscal/${t}">Abrir →</a></div>`;
-  if(!x) return `<section class="fdash" style="--c:${T.cor}">${cab(esc(T.desc))}<div class="nodata">Nenhuma planilha ainda. <a href="#fiscal/${t}">Importar ou começar do zero →</a></div></section>`;
+  if(!x) return `<section class="fdash" style="--c:${T.cor}">${cab(esc(T.desc))}<div class="nodata">Nenhuma planilha ainda. <a href="#fiscal/${t}">Começar →</a></div></section>`;
   const v = D && D.historico[0] && D.versoes.get(D.historico[0].id);
   if(!v) return `<section class="fdash" style="--c:${T.cor}">${cab('Carregando…')}<div class="nodata">Carregando…</div></section>`;
   const a = v.dados.abas[fisAbaPadrao(v.dados.abas)], X = fisAnalisar(a, t), R = M.rot;
@@ -386,7 +386,7 @@ function fisDesenharTipo(){
     ul.append(li);
   });
   const v = fisVersao();
-  if(!v){ fisAbasLateral(); $('fisView').innerHTML = `<div class="empty"><b>Nenhuma planilha de ${esc(FIS_TIPOS[fs.tipo].nome.toLowerCase())} ainda</b>Importe a planilha atual uma vez (no SharePoint: Arquivo → Salvar como → Baixar uma cópia) e arraste no quadro acima. Depois disso, tudo é editado aqui no site.<div style="margin-top:14px"><button type="button" class="btn" data-zero>Começar sem planilha</button></div></div>`; return; }
+  if(!v){ fisAbasLateral(); $('fisView').innerHTML = `<div class="empty"><b>Nenhuma planilha de ${esc(FIS_TIPOS[fs.tipo].nome.toLowerCase())} ainda</b>Comece a planilha aqui no site e vá criando os meses com “+ Novo mês”.<div style="margin-top:14px"><button type="button" class="btn" data-zero>Começar sem planilha</button></div></div>`; return; }
   const abas = v.dados.abas, ai = fisAbaAtual(v);
   fisAbasLateral();
   const a = abas[ai], X = fisAnalisar(a, fs.tipo), R = X.rot, ed = fisPodeEditar();
@@ -979,7 +979,7 @@ async function fisApagar(h){
 }
 $('fisDrop').onclick = () => $('fisFile').click();
 $('fisFile').onchange = e => { const f=e.target.files[0]; e.target.value=''; fisEnviar(f); };
-const fisPodeSoltar = () => !$('v-fiscal').hidden && fs.tipo;
+const fisPodeSoltar = () => false; // importação desligada (planilhas fixas no site)
 ['dragover','dragenter'].forEach(ev=>document.addEventListener(ev, ()=>{ if(fisPodeSoltar()) $('fisDrop').classList.add('over'); }));
 ['dragleave','drop'].forEach(ev=>document.addEventListener(ev, ()=>$('fisDrop').classList.remove('over')));
 document.addEventListener('drop', e=>{ const f=e.dataTransfer && e.dataTransfer.files[0]; if(f && fisPodeSoltar()) fisEnviar(f); });
