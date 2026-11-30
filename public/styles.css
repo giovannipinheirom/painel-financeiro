@@ -1498,6 +1498,7 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .sbsetor{display:flex;margin:0 0 10px}
 .sbsetor button{flex:1;border:0;cursor:pointer;font:inherit;font-size:13px;padding:6px 8px}
 .sbi em.alerta{color:#c93400;font-weight:600}
+/*escuro*/:where(:root[data-theme="dark"]) .sbi em.alerta{color:#fc9c7a}
 
 /* abas do fiscal */
 .fistabs{display:inline-flex;flex-wrap:wrap}
@@ -1505,11 +1506,15 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisrow{margin-bottom:16px}
 .fiscards .av svg{width:22px;height:22px}
 .fismk{grid-template-columns:repeat(3,1fr)}
-.fismk b.ok{color:#248a3d} .fismk b.pend{color:#c93400} .fismk b.atr{color:#d70015}
+.fismk b.ok{color:#248a3d}
+/*escuro*/:where(:root[data-theme="dark"]) .fismk b.ok{color:#a1e4b1} .fismk b.pend{color:#c93400}
+/*escuro*/:where(:root[data-theme="dark"]) .fismk b.pend{color:#fc9c7a} .fismk b.atr{color:#d70015}
+/*escuro*/:where(:root[data-theme="dark"]) .fismk b.atr{color:#fb7380}
 .fisbar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:var(--fill)}
 .fisbar i{display:block;height:100%}
 .fisbar .ok{background:#34c759} .fisbar .pend{background:#ff9500} .fisbar .atr{background:#ff3b30}
 .fisaviso{background:#fff8e6;color:#8a4b00;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
+/*escuro*/:where(:root[data-theme="dark"]) .fisaviso{background:#3d3112;color:#fcd09c}
 .fisaviso a{font-weight:600;text-decoration:underline}
 .fisabas{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:thin}
 .fisabas button{flex:none;border:0;cursor:pointer;font:inherit;font-size:13px;padding:7px 13px;border-radius:980px;background:var(--fill);color:var(--ink);display:inline-flex;gap:6px;align-items:center}
@@ -1544,8 +1549,11 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fistab tr.r-ok td:first-child{box-shadow:inset 3px 0 0 #34c759}
 .fisst{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px}
 .fisst.ok{background:rgba(52,199,89,.15);color:#1d7a35}
+/*escuro*/:where(:root[data-theme="dark"]) .fisst.ok{color:#a9e8b9}
 .fisst.pend{background:rgba(255,149,0,.16);color:#a35400}
+/*escuro*/:where(:root[data-theme="dark"]) .fisst.pend{color:#fcc78f}
 .fisst.atr{background:rgba(255,59,48,.14);color:#c4170c}
+/*escuro*/:where(:root[data-theme="dark"]) .fisst.atr{color:#f4857e}
 :root[data-theme="dark"] .fisst.ok{color:#7ee09a} :root[data-theme="dark"] .fisst.pend{color:#ffc069} :root[data-theme="dark"] .fisst.atr{color:#ff8a80}
 :root[data-theme="dark"] .fisaviso{background:#3a2f14;color:#ffd58a}
 :root[data-theme="dark"] .fismk b.ok{color:#7ee09a} :root[data-theme="dark"] .fismk b.pend{color:#ffc069} :root[data-theme="dark"] .fismk b.atr{color:#ff8a80}
@@ -1553,7 +1561,18 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fistab td{text-align:left}
 .fisbar .na{background:#c7c7cc}
 .fisst.na{background:rgba(142,142,147,.14);color:#6e6e73}
+/*escuro*/:where(:root[data-theme="dark"]) .fisst.na{color:#b3b3b6}
 .fisst.vazio{font-style:italic}
 .fistab tr.r-na td:first-child{box-shadow:inset 3px 0 0 #c7c7cc}
 .fistab tr.extra td{color:var(--muted);font-style:italic}
 :root[data-theme="dark"] .fisst.na{color:#aeaeb2}
+
+/* setor Fiscal e escolha de setor com o mesmo vidro (Liquid Glass) do resto do site */
+.setorcard,.fiscard{border:1px solid transparent;background:var(--lg-bg) padding-box, var(--lg-aro) border-box;box-shadow:var(--lg-rim),var(--lg-sombra)}
+.setorcard{border-top:1px solid transparent;box-shadow:inset 0 4px 0 var(--c),var(--lg-rim),var(--lg-sombra)}
+.setorcard:hover{box-shadow:inset 0 4px 0 var(--c),var(--lg-rim),0 18px 44px -12px rgba(48,24,88,.28)}
+/*escuro*/:where(:root[data-theme="dark"]) .setorcard:hover{box-shadow:inset 0 4px 0 var(--c),var(--lg-rim),0 18px 44px -12px rgba(0,0,0,0.56)}
+.fiskpi{background:var(--lg-bg-claro);box-shadow:var(--lg-rim),var(--lg-sombra-leve)}
+.fisbusca{background:var(--lg-bg-claro)}
+.fisscroll{border-color:var(--lg-borda)}
+.fisfil select{background:var(--lg-bg-claro)}
