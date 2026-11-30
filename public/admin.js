@@ -182,7 +182,7 @@ function fecharEmpresa(){
 }
 async function abrirEmpresa(id){
   if(st.emp && st.emp.id===id) return;
-  fecharEmpresa(); const seq=st.seq; show('emp');
+  fecharEmpresa(); ferramenta(null); const seq=st.seq; show('emp');
   $('eNome').textContent='Carregando…'; $('eMeta').textContent=''; $('eAv').textContent=''; $('tbar').hidden=true;
   setEmpty('Carregando painel…',''); $('histList').innerHTML='<li class="none">Carregando…</li>';
   try{
@@ -232,7 +232,7 @@ function desenharHistorico(){
 async function escolherVersao(){
   if(!st.rels.length){
     $('tbar').hidden=true; limparGraficos(); REPORT_EL.innerHTML=''; st.rendered=null; st.model=null;
-    setEmpty('Nenhuma planilha ainda','Arraste a planilha de conciliação no quadro acima para montar o painel.');
+    setEmpty('Nenhuma planilha ainda','Envie a planilha de conciliação em "Planilha e histórico", na barra lateral, para montar o painel.');
     return desenharExtras();
   }
   if(!st.relId || !st.rels.some(r=>r.id===st.relId)) st.relId=st.rels[0].id;
@@ -552,8 +552,20 @@ $('sbHome').onclick = ev => { ev.preventDefault(); location.hash='financeiro'; }
 $('sbSetor').onclick = ev => { const b=ev.target.closest('button'); if(!b) return; fecharLateralMobile(); location.hash = b.dataset.s; };
 $('sbNova').onclick = () => { fecharLateralMobile(); abrirForm(null); };
 $('sbSair').onclick = () => $('bSair').click();
-$('sbLink').onclick = ev => { ev.preventDefault(); fecharLateralMobile(); $('bShare').click(); $('shareBox').scrollIntoView({behavior:'smooth', block:'center'}); };
-document.querySelectorAll('[data-ir]').forEach(a=>a.onclick = ev => { ev.preventDefault(); fecharLateralMobile(); $(a.dataset.ir).scrollIntoView({behavior:'smooth', block:'start'}); });
+// A tela da empresa mostra só o painel (igual ao do cliente). As ferramentas abrem pela barra lateral, uma de cada vez.
+function ferramenta(id){
+  const v = $('v-emp'); document.querySelectorAll('#v-emp .ferr-on').forEach(x=>x.classList.remove('ferr-on'));
+  if(id){ v.dataset.ferr = id; $(id).classList.add('ferr-on'); } else delete v.dataset.ferr;
+  document.querySelectorAll('[data-ir],#sbLink').forEach(a=>a.classList.toggle('on', !!id && (a.dataset.ir===id || (a.id==='sbLink' && id==='shareBox'))));
+  const nome = st.emp ? st.emp.nome : '';
+  $('eVoltar').textContent = id ? `← Painel ${nome ? 'da ' + nome : 'da empresa'}` : '← Todas as empresas';
+  window.scrollTo({top:0});
+}
+$('eVoltar').addEventListener('click', ev=>{ if($('v-emp').dataset.ferr){ ev.preventDefault(); ferramenta(null); } });
+$('sbLink').onclick = ev => { ev.preventDefault(); fecharLateralMobile(); ferramenta('shareBox'); $('bShare').click(); };
+document.querySelectorAll('[data-ir]').forEach(a=>a.onclick = ev => { ev.preventDefault(); fecharLateralMobile(); ferramenta(a.dataset.ir); });
+// páginas do painel na barra lateral: voltam para o painel antes de pular
+$('sbPaginas').addEventListener('click', ()=>{ if($('v-emp').dataset.ferr) ferramenta(null); }, true);
 $('sbBusca').addEventListener('input', desenharLateral);
 
 function desenharLateral(){

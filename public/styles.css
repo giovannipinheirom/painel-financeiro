@@ -1576,3 +1576,9 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisbusca{background:var(--lg-bg-claro)}
 .fisscroll{border-color:var(--lg-borda)}
 .fisfil select{background:var(--lg-bg-claro)}
+
+/* empresa: o painel aparece sozinho; cada ferramenta abre pela barra lateral */
+#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox){display:none!important}
+#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox):not(.ferr-on){display:none!important}
+#v-emp[data-ferr] :is(#tbar,#empty,#report){display:none!important}
+.sbi.on{background:var(--tint-cl);color:var(--tint);font-weight:600}
