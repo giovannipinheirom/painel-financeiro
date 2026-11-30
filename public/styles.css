@@ -1578,7 +1578,19 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisfil select{background:var(--lg-bg-claro)}
 
 /* empresa: o painel aparece sozinho; cada ferramenta abre pela barra lateral */
-#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox){display:none!important}
-#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox):not(.ferr-on){display:none!important}
+#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox){display:none!important}
+#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox):not(.ferr-on){display:none!important}
 #v-emp[data-ferr] :is(#tbar,#empty,#report){display:none!important}
 .sbi.on{background:var(--tint-cl);color:var(--tint);font-weight:600}
+
+/* contratos: parcelas de entrada */
+.gent{border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;margin:4px 0 12px}
+.gent legend{font-size:13px;font-weight:600;padding:0 4px}
+.gent legend small{font-weight:400;color:var(--muted)}
+.gentrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gentrow .fld{margin:0}
+@media (max-width:600px){ .gentrow{grid-template-columns:1fr} }
+.ctab tr.ent td.n{color:var(--tint);font-weight:600;white-space:nowrap}
+.entchk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);margin-right:6px;white-space:nowrap}
+
+.extcons{margin-top:8px;border-style:dashed}

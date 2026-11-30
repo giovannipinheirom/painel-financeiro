@@ -753,7 +753,9 @@ let CTR_CHARTS = [];
 function parcelasNoCalendario(contratos){
   const out=[];
   (contratos||[]).forEach(c=>{ const ps=c.parcelas.slice().sort((a,b)=>a.vencimento.localeCompare(b.vencimento));
-    ps.forEach((p,i)=>out.push({ id:p.id, recebedor:`${c.nome} · parcela ${i+1}/${ps.length}`, valor:p.valor, vencimento:p.vencimento, tipo:'contrato' })); });
+    const ent=ps.filter(p=>p.entrada), men=ps.filter(p=>!p.entrada);
+    ent.forEach((p,i)=>out.push({ id:p.id, recebedor:`${c.nome} · entrada ${i+1}/${ent.length}`, valor:p.valor, vencimento:p.vencimento, tipo:'contrato' }));
+    men.forEach((p,i)=>out.push({ id:p.id, recebedor:`${c.nome} · parcela ${i+1}/${men.length}`, valor:p.valor, vencimento:p.vencimento, tipo:'contrato' })); });
   return out;
 }
 function resumoContratos(contratos){

@@ -287,8 +287,8 @@ st.ext = null;
 const extApi = (acao, opts={}) => api(`extratos?empresa=${st.emp.id}${acao?'&acao='+acao:''}`, opts);
 async function carregarExtratos(){
   st.ext = null;
-  if(!st.emp || !st.emp.extratos){ $('extBox').hidden = true; return; }
-  $('extBox').hidden = false;
+  if(!st.emp || !st.emp.extratos){ $('extBox').hidden = true; $('cartBox').hidden = true; return; }
+  $('extBox').hidden = false; $('cartBox').hidden = false;
   try{ const d = await extApi(''); st.ext = { D:{ lanc:d.lanc, regras:d.regras, depara:d.depara, saldos:d.saldos, meses:d.meses, carteira:d.carteira, imports:d.imports||[], fmt:d.fmt||null } }; }
   catch(e){ falha(e); }
   desenharExtratos();
@@ -443,6 +443,12 @@ async function extImportarAgora(files){
   $('extDrop').classList.remove('busy'); $('extFile').value='';
 }
 $('extDrop').onclick = () => $('extFile').click();
+// consolidado: por enquanto só recebe o arquivo (a importação vai ser configurada)
+function extConsolidado(f){ if(!f) return; $('extConsInfo').textContent = `Recebido: ${f.name}. A importação do consolidado ainda vai ser configurada; por enquanto o arquivo não altera nada.`; toast('Consolidado recebido · importação ainda não configurada'); }
+$('extConsDrop').onclick = () => $('extConsFile').click();
+$('extConsFile').onchange = e => { extConsolidado(e.target.files[0]); e.target.value=''; };
+['dragover','dragenter'].forEach(t=>$('extConsDrop').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); }));
+$('extConsDrop').addEventListener('drop', e=>{ e.preventDefault(); e.stopPropagation(); extConsolidado(e.dataTransfer.files[0]); });
 $('extFile').onchange = e => extImportarArquivos([...e.target.files]);
 ['dragover','dragenter'].forEach(t=>$('extDrop').addEventListener(t, e=>{ e.preventDefault(); $('extDrop').classList.add('over'); }));
 ['dragleave','drop'].forEach(t=>$('extDrop').addEventListener(t, e=>{ e.preventDefault(); if(t==='drop') e.stopPropagation(); $('extDrop').classList.remove('over'); }));

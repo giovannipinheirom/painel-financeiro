@@ -15,7 +15,7 @@ export class HttpError extends Error {
 
 // Cria as tabelas na primeira chamada (não precisa rodar SQL na mão).
 let pronto = null;
-const VERSAO_BANCO = 11;
+const VERSAO_BANCO = 12;
 async function migrar() {
   try {
     const [v] = await sql`select v from esquema_versao limit 1`;
@@ -143,6 +143,8 @@ async function criarTabelas() {
     dados jsonb not null
   )`;
   await sql`create index if not exists fiscal_planilhas_tipo on fiscal_planilhas (tipo, enviado_em desc)`;
+  // v12: parcelas de entrada dos contratos (numeradas à parte das parcelas mensais)
+  await sql`alter table contrato_parcelas add column if not exists entrada boolean not null default false`;
   // v6: PDF anexado a uma conta a pagar (boleto, nota etc.)
   await sql`create table if not exists conta_anexos (
     conta_id text primary key references contas_pagar(id) on delete cascade,
@@ -166,10 +168,10 @@ export async function repassesDaEmpresa(sql, e) {
 // Contratos de uma empresa com todas as parcelas (numeradas: 3 de 12 etc.)
 export async function contratosDaEmpresa(sql, empresaId) {
   const cs = await sql`select id, nome from contratos where empresa_id = ${empresaId} order by criado_em`;
-  const ps = await sql`select p.id, p.contrato_id, to_char(p.vencimento, 'YYYY-MM-DD') as vencimento, p.valor::float8 as valor
+  const ps = await sql`select p.id, p.contrato_id, to_char(p.vencimento, 'YYYY-MM-DD') as vencimento, p.valor::float8 as valor, p.entrada
                          from contrato_parcelas p join contratos c on c.id = p.contrato_id
                         where c.empresa_id = ${empresaId} order by p.vencimento, p.id limit 5000`;
-  return cs.map(c => ({ id: c.id, nome: c.nome, parcelas: ps.filter(p => p.contrato_id === c.id).map(p => ({ id: p.id, vencimento: p.vencimento, valor: p.valor })) }));
+  return cs.map(c => ({ id: c.id, nome: c.nome, parcelas: ps.filter(p => p.contrato_id === c.id).map(p => ({ id: p.id, vencimento: p.vencimento, valor: p.valor, ...(p.entrada ? { entrada: true } : {}) })) }));
 }
 export async function db() {
   if (!sql) throw new HttpError(500, 'Banco não configurado: defina DATABASE_URL nas variáveis de ambiente da Vercel.');

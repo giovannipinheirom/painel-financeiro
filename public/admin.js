@@ -455,21 +455,22 @@ function desenharContratos(){
     card.innerHTML=`<div class="ctrh"><input class="nome" maxlength="120" placeholder="Nome do contrato" title="Nome do contrato · clique para editar"><span class="res"></span>
         <button class="btn sm" data-a="gerar" type="button">Início e parcelas</button><button class="btn sm danger" data-a="apagar" type="button">Excluir</button></div>
       <div class="cscroll"><table class="ctab"><thead><tr><th class="n">Nº</th><th class="cd2">Vencimento</th><th class="cv2">Valor (R$)</th><th class="ca"></th></tr></thead><tbody></tbody>
-        <tbody><tr class="novo"><td class="n">novo</td><td class="cd2"><input type="date" data-n="d"></td><td class="cv2"><input inputmode="decimal" placeholder="0,00" data-n="v"></td><td class="ca"><button class="btn sm primary" data-a="add" type="button">+<span class="lbl"> Linha</span></button></td></tr></tbody></table></div>`;
+        <tbody><tr class="novo"><td class="n">novo</td><td class="cd2"><input type="date" data-n="d"></td><td class="cv2"><input inputmode="decimal" placeholder="0,00" data-n="v"></td><td class="ca"><label class="entchk" title="Marque se for parcela de entrada"><input type="checkbox" data-n="e"> entrada</label><button class="btn sm primary" data-a="add" type="button">+<span class="lbl"> Linha</span></button></td></tr></tbody></table></div>`;
     const iNome=card.querySelector('input.nome'); iNome.value=c.nome;
     card.querySelector('.res').textContent = r.total ? `início ${dataBRc(r.inicio.vencimento)} · ${r.pagas}/${r.total} paga(s) · já pago ${brl(r.pago)} · falta ${brl(r.saldo)}` : 'sem parcelas';
     iNome.addEventListener('change', async ()=>{ const nome=iNome.value.trim(); if(!nome||nome===c.nome){ iNome.value=c.nome; return; }
       try{ Object.assign(c, await api('contratos?id='+c.id,{method:'PUT', body:{nome}})); toast('Contrato renomeado'); desenharExtras(); }catch(e){ falha(e); iNome.value=c.nome; } });
     iNome.addEventListener('keydown', e=>{ if(e.key==='Enter') iNome.blur(); });
     const tb=card.querySelector('tbody');
+    const nEnt=c.parcelas.filter(p=>p.entrada).length, nMen=c.parcelas.length-nEnt; let kE=0, kM=0;
     c.parcelas.forEach((p,i)=>{
-      const tr=document.createElement('tr'); tr.className = p.vencimento<hoje ? 'pass' : '';
-      tr.innerHTML=`<td class="n">${i+1}/${c.parcelas.length}</td><td class="cd2"><input type="date"></td><td class="cv2"><input inputmode="decimal"></td><td class="ca"><button class="x" type="button" title="Apagar parcela">×</button></td>`;
+      const tr=document.createElement('tr'); tr.className = (p.vencimento<hoje ? 'pass' : '') + (p.entrada ? ' ent' : '');
+      tr.innerHTML=`<td class="n">${p.entrada ? `Entrada ${++kE}/${nEnt}` : `${++kM}/${nMen}`}</td><td class="cd2"><input type="date"></td><td class="cv2"><input inputmode="decimal"></td><td class="ca"><button class="x" type="button" title="Apagar parcela">×</button></td>`;
       const [iD,iV]=tr.querySelectorAll('input'); iD.value=p.vencimento; iV.value=brl2(p.valor);
       const salvar = async ()=>{ const novo={vencimento:iD.value, valor:lerValor(iV.value)};
         if(novo.vencimento===p.vencimento && novo.valor===p.valor) return;
         if(!novo.vencimento || isNaN(novo.valor)){ tr.className='erro'; return toast('Preencha data e valor.'); }
-        tr.className='salvando';
+        tr.className='salvando'; novo.entrada=!!p.entrada;
         try{ Object.assign(p, await api('contratos?parcela='+p.id,{method:'PUT', body:novo})); toast('Parcela salva'); mudouContratos(); }catch(e){ tr.className='erro'; falha(e); } };
       [iD,iV].forEach(x=>{ x.addEventListener('change', salvar); x.addEventListener('keydown', e=>{ if(e.key==='Enter') x.blur(); }); });
       tr.querySelector('.x').onclick = async ()=>{ try{ await api('contratos?parcela='+p.id,{method:'DELETE'}); c.parcelas=c.parcelas.filter(x=>x!==p); mudouContratos(); }catch(e){ falha(e); } };
@@ -477,11 +478,11 @@ function desenharContratos(){
     });
     const nD=card.querySelector('[data-n="d"]'), nV=card.querySelector('[data-n="v"]');
     // sugere a data um mês depois da última parcela
-    const ult=c.parcelas[c.parcelas.length-1]; if(ult) nD.value=somaMes(ult.vencimento,1);
+    const mens=c.parcelas.filter(p=>!p.entrada), ult=mens[mens.length-1]; if(ult) nD.value=somaMes(ult.vencimento,1);
     if(ult) nV.value=brl2(ult.valor);
-    const add = async ()=>{ const it={vencimento:nD.value, valor:lerValor(nV.value)};
+    const add = async ()=>{ const it={vencimento:nD.value, valor:lerValor(nV.value), entrada:card.querySelector('[data-n="e"]').checked};
       if(!it.vencimento) return nD.focus(); if(isNaN(it.valor)) return nV.focus();
-      try{ const r2=await api('contratos',{method:'POST', body:{contratoId:c.id, itens:[it]}}); c.parcelas.push(...r2); mudouContratos(); toast('Parcela adicionada'); }catch(e){ falha(e); } };
+      try{ const r2=await api('contratos',{method:'POST', body:{contratoId:c.id, itens:[it]}}); c.parcelas.push(...r2); mudouContratos(); toast(it.entrada ? 'Entrada adicionada' : 'Parcela adicionada'); }catch(e){ falha(e); } };
     card.querySelector('[data-a="add"]').onclick=add;
     [nD,nV].forEach(x=>x.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } }));
     card.querySelector('[data-a="gerar"]').onclick=()=>abrirGerar(c);
@@ -501,7 +502,9 @@ function abrirGerar(c){
   $('gerarSub').textContent = c ? 'Cria as parcelas mensais que faltam entre o início e o fim do contrato. Meses que já têm parcela não são duplicados.'
                                 : 'Informe o início e o total de parcelas: o painel cria todas, e as já vencidas contam como pagas.';
   $('bGerarSim').textContent = c ? 'Gerar parcelas' : 'Criar contrato';
-  const ps=c ? c.parcelas.slice().sort((a,b)=>a.vencimento.localeCompare(b.vencimento)) : [];
+  const todasP=c ? c.parcelas.slice().sort((a,b)=>a.vencimento.localeCompare(b.vencimento)) : [];
+  const ps=todasP.filter(p=>!p.entrada), ents=todasP.filter(p=>p.entrada);
+  $('gEQtd').value = ents.length || ''; $('gEVal').value = ents.length ? brl2(ents[0].valor) : ''; $('gEData').value = ents.length ? ents[0].vencimento : '';
   const ult=ps[ps.length-1];
   $('gNome').value = c ? c.nome : '';
   $('gVal').value = ult? brl2(ult.valor) : ''; $('gQtd').value = ps.length || ''; $('gData').value = ps.length ? ps[0].vencimento : '';
@@ -511,7 +514,7 @@ function abrirGerar(c){
 function planoGerar(){
   const ini=$('gData').value, qtd=+$('gQtd').value, valor=lerValor($('gVal').value);
   if(!ini || !(qtd>=1 && qtd<=360)) return null;
-  const tem=new Set((gerarCtr? gerarCtr.parcelas : []).map(p=>p.vencimento.slice(0,7)));
+  const tem=new Set((gerarCtr? gerarCtr.parcelas : []).filter(p=>!p.entrada).map(p=>p.vencimento.slice(0,7)));
   const todas=Array.from({length:qtd},(_,i)=>somaMes(ini,i));
   const novas=todas.filter(d=>!tem.has(d.slice(0,7))).map(vencimento=>({ vencimento, valor }));
   const hoje=hojeISO(), pagas=todas.filter(d=>d<hoje).length;
@@ -533,6 +536,13 @@ $('fGerar').onsubmit = async ev => {
   if(isNaN(valor)) return toast('Valor inválido. Use por exemplo 1.234,56');
   if(!(qtd>=1 && qtd<=360) || !ini) return toast('Confira a quantidade e a data.');
   const itens = planoGerar().novas;
+  // entradas: só cria as que faltam (as que já existem continuam)
+  const eQtd=+$('gEQtd').value||0, eVal=lerValor($('gEVal').value), eIni=$('gEData').value;
+  if(eQtd>0){
+    if(isNaN(eVal) || !eIni) return toast('Preencha o valor e a data da 1ª entrada.');
+    const jaE=(gerarCtr? gerarCtr.parcelas : []).filter(p=>p.entrada).length;
+    for(let i=jaE;i<eQtd;i++) itens.push({ vencimento:somaMes(eIni,i), valor:eVal, entrada:true });
+  }
   if(gerarCtr && !itens.length && nome===gerarCtr.nome) return toast('Todos esses meses já têm parcela. Aumente o total ou mude o início.');
   $('bGerarSim').disabled=true;
   try{
@@ -587,6 +597,7 @@ function desenharLateral(){
     document.querySelector('[data-ir="contratosBox"]').hidden = !st.emp.contratos;
     document.querySelector('[data-ir="repBox"]').hidden = !st.emp.repasses;
     document.querySelector('[data-ir="extBox"]').hidden = !st.emp.extratos;
+    document.querySelector('[data-ir="cartBox"]').hidden = !st.emp.extratos;
   }
 }
 
