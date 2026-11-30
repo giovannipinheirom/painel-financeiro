@@ -1635,3 +1635,7 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fistab tr.r-ok:hover td{background:rgba(52,199,89,.16)}
 .fistab.ed tr.r-ok td[data-c]:hover{background:rgba(52,199,89,.2)}
 .fisedops button .fisst.pes{font-weight:600}
+
+/* fiscal: célula selecionada (navegação pelo teclado, como no Excel) */
+.fistab td.sel{box-shadow:inset 0 0 0 2px var(--tint)!important;background:var(--tint-cl)}
+.fistab.ed{user-select:none;-webkit-user-select:none}

@@ -379,7 +379,7 @@ function fisDesenharTipo(){
         ${bt('data-baixar', 'Baixar Excel', 'Baixa todas as abas numa planilha .xlsx')}
         <span class="fisinfo"><span id="fisSalvo">${fisTextoSalvo()}</span>${esc(v.arquivo)} · ${esc(dataBR(v.editadoEm || v.enviadoEm))}</span>
       </div>
-      ${ed ? '<small class="hint fisdica">Clique em qualquer célula para editar. Nas colunas de situação aparece a lista de opções; Enter salva, Esc cancela, Tab vai para a próxima.</small>' : ''}
+      ${ed ? '<small class="hint fisdica">Funciona como no Excel: clique numa célula para selecionar e ande com as setas. Para editar, clique de novo, aperte Enter ou comece a digitar. Enter salva e desce, Tab vai para a direita, Esc cancela, Delete apaga, Ctrl+C / Ctrl+V copiam e colam.</small>' : ''}
       ${filtradas.length ? `<div class="fisscroll"><table class="fistab${ed?' ed':''}"><thead><tr>${a.cab.map((h,i)=>`<th data-c="${i}" class="${X.money.includes(i)?'num':''}"${ed?' title="Clique para renomear a coluna"':''}>${esc(h)}</th>`).join('')}${ed?'<th class="fisdel"></th>':''}</tr></thead><tbody>${
         filtradas.slice(0, FIS_LIM_RENDER).map(r=>{ const l=a.linhas[r];
           return `<tr data-r="${r}" class="${X.cls[r]?'r-'+X.cls[r]:''}${X.valida[r]?'':' extra'}">${a.cab.map((_,i)=>celula(l, r, i)).join('')}${ed?'<td class="fisdel"><button type="button" class="fisx" data-del title="Remover esta empresa da aba">×</button></td>':''}</tr>`; }).join('')
@@ -391,6 +391,8 @@ function fisDesenharTipo(){
   // a barra de meses mostra o mês aberto
   const barra = $('fisView').querySelector('.fisabas'), on = barra && barra.querySelector('.on');
   if(on) barra.scrollLeft = on.offsetLeft - barra.clientWidth/2 + on.offsetWidth/2;
+  // a célula selecionada continua marcada depois de redesenhar
+  if(fisSelOk()) fisTd(fs.sel.r, fs.sel.c).classList.add('sel');
 }
 function fisLegenda(tipo, X){
   if(!X.P) return 'A situação é lida das colunas com status (ok, pago, entregue, pendente, atrasado…).';
@@ -512,43 +514,100 @@ function fisEdPosicionar(){
   if(abaixo < 240 && rc.top > abaixo){ el.style.top=''; el.style.bottom = (H-rc.top+4)+'px'; el.style.maxHeight = Math.max(140, rc.top-12)+'px'; }
   else { el.style.bottom=''; el.style.top = (rc.bottom+4)+'px'; el.style.maxHeight = Math.max(140, abaixo-12)+'px'; }
 }
-function fisAbrirEditor(r, c){
+function fisAbrirEditor(r, c, ini){
   const a = fisAbaObj(); if(!a || !fisPodeEditar()) return;
   const td = $('fisView').querySelector(`.fistab tr[data-r="${r}"] td[data-c="${c}"]`), l = a.linhas[r];
   if(!td || !l) return;
   const X = fisAnalisar(a, fs.tipo);
   fisEdEl();
+  fisSel(r, c, false);
   Object.assign(fed, { r, c, aba:a.nome, orig:l[c]||'', td, ops:fisEdOpcoes(a, X, r, c), sel:-1 });
-  fed.inp.value = fed.orig;
+  fed.inp.value = ini==null ? fed.orig : ini; // começar a digitar numa célula selecionada troca o conteúdo, como no Excel
   const emp = fisNomeEmp(a, X, r);
   fed.inp.placeholder = a.cab[c] + (emp && c!==X.emp ? ' · '+emp : '');
   fisEdListar();
   fed.el.hidden = false; td.classList.add('editando');
   fisEdPosicionar();
-  fed.inp.focus(); fed.inp.select();
+  fed.inp.focus(); if(ini==null) fed.inp.select(); else fed.inp.setSelectionRange(fed.inp.value.length, fed.inp.value.length);
 }
 function fisFecharEditor(salvar){
   if(!fed.el || fed.el.hidden) return;
   if(salvar) return fisEdSalvar(fed.inp.value);
+  if(document.activeElement===fed.inp) fed.inp.blur(); // devolve o teclado para a tabela (setas)
   fed.el.hidden = true; if(fed.td) fed.td.classList.remove('editando'); fed.td = null;
 }
 function fisEdSalvar(val){
-  const { r, c, aba, orig } = fed; fisFecharEditor(false);
+  const { r, c, aba } = fed; fisFecharEditor(false);
+  fisSalvarCel(aba, r, c, val);
+}
+function fisSalvarCel(aba, r, c, val){
   val = String(val).replace(/\s+/g,' ').trim();
-  if(val === orig) return;
   const v = fisVersao(), a = v && v.dados.abas.find(x=>x.nome===aba); if(!a || !a.linhas[r]) return;
+  if(val === (a.linhas[r][c]||'')) return;
   const X = fisAnalisar(a, fs.tipo), emp = fisNomeEmp(a, X, r);
   fisMudar([{ t:'cel', a:aba, r, c, antes:a.linhas[r].slice(), para:val, rot:(emp && c!==X.emp ? emp+' · ' : '')+a.cab[c] }]);
 }
 function fisEdTecla(e){
-  if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); if(!fed.vis.length) return;
+  if(/^(Arrow(Up|Down)|Enter|Escape|Tab)$/.test(e.key)) e.stopPropagation(); // não chega no atalho da tabela
+  const valor = () => fed.sel>=0 ? fed.vis[fed.sel].v : fed.inp.value;
+  // com lista de opções, ↑ ↓ andam na lista; sem lista, salvam e vão para a célula de cima/baixo (como no Excel)
+  if((e.key==='ArrowDown' || e.key==='ArrowUp') && fed.vis.length && !fed.lista.hidden){ e.preventDefault();
     fed.sel = e.key==='ArrowDown' ? Math.min(fed.vis.length-1, fed.sel+1) : Math.max(-1, fed.sel-1); fisEdListar(); }
-  else if(e.key==='Enter'){ e.preventDefault(); fisEdSalvar(fed.sel>=0 ? fed.vis[fed.sel].v : fed.inp.value); }
+  else if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); fisEdSalvar(valor()); fisMover(e.key==='ArrowDown' ? 1 : -1, 0); }
+  else if(e.key==='Enter'){ e.preventDefault(); fisEdSalvar(valor()); fisMover(e.shiftKey ? -1 : 1, 0); }
   else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); fisFecharEditor(false); }
-  else if(e.key==='Tab'){ e.preventDefault(); const { r, c } = fed, a = fisAbaObj(), n = a ? a.cab.length : 0;
-    fisEdSalvar(fed.sel>=0 ? fed.vis[fed.sel].v : fed.inp.value);
-    const prox = e.shiftKey ? c-1 : c+1; if(prox>=0 && prox<n) fisAbrirEditor(r, prox); }
+  else if(e.key==='Tab'){ e.preventDefault(); fisEdSalvar(valor()); fisMover(0, e.shiftKey ? -1 : 1); }
 }
+
+/* ---------- seleção e teclado, como no Excel ----------
+   clique seleciona; clicar de novo (ou Enter, F2, ou começar a digitar) edita; setas, Tab e Enter andam;
+   Delete apaga; Ctrl+C / Ctrl+V copiam e colam o conteúdo da célula */
+const fisTd = (r, c) => $('fisView').querySelector(`.fistab tr[data-r="${r}"] td[data-c="${c}"]`);
+function fisRolar(td){
+  const sc = td.closest('.fisscroll'); if(!sc) return;
+  const th = sc.querySelector('thead'), hh = th ? th.offsetHeight : 0, t = td.getBoundingClientRect(), s = sc.getBoundingClientRect();
+  if(t.top < s.top+hh) sc.scrollTop -= s.top+hh - t.top; else if(t.bottom > s.bottom) sc.scrollTop += t.bottom - s.bottom;
+  if(t.left < s.left) sc.scrollLeft -= s.left - t.left; else if(t.right > s.right) sc.scrollLeft += t.right - s.right;
+  const t2 = td.getBoundingClientRect(); if(t2.top < 60) scrollBy(0, t2.top-80); else if(t2.bottom > innerHeight) scrollBy(0, t2.bottom-innerHeight+20);
+}
+function fisSel(r, c, rolar=true){
+  $('fisView').querySelectorAll('.fistab td.sel').forEach(x=>x.classList.remove('sel'));
+  fs.sel = { r, c, aba:fs.aba[fs.tipo], tipo:fs.tipo };
+  const td = fisTd(r, c); if(td){ td.classList.add('sel'); if(rolar) fisRolar(td); }
+}
+const fisSelOk = () => !!(fs.sel && fs.sel.tipo===fs.tipo && fs.sel.aba===fs.aba[fs.tipo] && fisTd(fs.sel.r, fs.sel.c));
+function fisMover(dr, dc){
+  const a = fisAbaObj(); if(!a || !fs.sel) return;
+  const trs = [...$('fisView').querySelectorAll('.fistab tbody tr[data-r]')]; if(!trs.length) return;
+  let i = trs.findIndex(t=>+t.dataset.r===fs.sel.r); if(i<0) i = 0;
+  i = Math.max(0, Math.min(trs.length-1, i+dr));
+  fisSel(+trs[i].dataset.r, Math.max(0, Math.min(a.cab.length-1, fs.sel.c+dc)));
+}
+const fisTeclado = () => !$('v-fiscal').hidden && fs.tipo && fisPodeEditar() && (!fed.el || fed.el.hidden) && !document.querySelector('.modal:not([hidden])')
+  && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) && fisSelOk();
+document.addEventListener('keydown', e=>{
+  if(!fisTeclado()) return;
+  const { r, c } = fs.sel, k = e.key, mod = e.ctrlKey || e.metaKey || e.altKey;
+  const mov = { ArrowDown:[1,0], ArrowUp:[-1,0], ArrowRight:[0,1], ArrowLeft:[0,-1] }[k];
+  if(mov && !mod){ e.preventDefault(); return fisMover(...mov); }
+  if(k==='Tab'){ e.preventDefault(); return fisMover(0, e.shiftKey ? -1 : 1); }
+  if(k==='Enter' || k==='F2'){ e.preventDefault(); return fisAbrirEditor(r, c); }
+  if(k==='Home' && !mod){ e.preventDefault(); return fisMover(0, -999); }
+  if(k==='End' && !mod){ e.preventDefault(); return fisMover(0, 999); }
+  if(k==='Delete' || k==='Backspace'){ e.preventDefault(); return fisSalvarCel(fs.aba[fs.tipo], r, c, ''); }
+  if(k==='Escape'){ $('fisView').querySelectorAll('.fistab td.sel').forEach(x=>x.classList.remove('sel')); fs.sel = null; return; }
+  if(k.length===1 && !mod){ e.preventDefault(); return fisAbrirEditor(r, c, k); }
+});
+document.addEventListener('copy', e=>{
+  if(!fisTeclado() || String(getSelection())) return;
+  const a = fisAbaObj(), l = a && a.linhas[fs.sel.r]; if(!l) return;
+  e.preventDefault(); e.clipboardData.setData('text/plain', l[fs.sel.c] || ''); toast('Célula copiada');
+});
+document.addEventListener('paste', e=>{
+  if(!fisTeclado()) return;
+  const t = (e.clipboardData.getData('text/plain') || '').split(/\r?\n/)[0].split('\t')[0];
+  e.preventDefault(); fisSalvarCel(fs.aba[fs.tipo], fs.sel.r, fs.sel.c, t);
+});
 // abre no mousedown (e não no click) porque salvar a célula anterior redesenha a tabela
 document.addEventListener('mousedown', e=>{
   const aberto = fed.el && !fed.el.hidden;
@@ -556,8 +615,12 @@ document.addEventListener('mousedown', e=>{
   const td = e.target.closest && e.target.closest('#fisView .fistab.ed td[data-c]');
   const alvo = td ? { r:+td.parentElement.dataset.r, c:+td.dataset.c } : null;
   // clique fora de uma célula (num botão, por ex.): a tabela só é redesenhada depois do clique, senão o botão some antes
+  const jaSel = alvo && !aberto && fisSelOk() && fs.sel.r===alvo.r && fs.sel.c===alvo.c;
   if(aberto){ fs.adiar = !alvo; fisFecharEditor(true); }
-  if(alvo && e.button===0){ e.preventDefault(); fisAbrirEditor(alvo.r, alvo.c); }
+  if(alvo && e.button===0){ e.preventDefault();
+    const at = document.activeElement; if(at && at!==document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName)) at.blur();
+    // clique seleciona; clicar de novo na mesma célula edita (no celular, sem teclado, já edita no primeiro toque)
+    if(jaSel || matchMedia('(hover:none)').matches) fisAbrirEditor(alvo.r, alvo.c); else fisSel(alvo.r, alvo.c, false); }
 }, true);
 document.addEventListener('mouseup', ()=>{ if(!fs.adiar) return; fs.adiar = false;
   setTimeout(()=>{ if(fs.desenharPend){ fs.desenharPend = false; if(fs.dados[fs.tipo]) fisDesenharTipo(); } }, 0); });
