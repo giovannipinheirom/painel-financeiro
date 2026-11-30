@@ -1627,3 +1627,11 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fislog li span{color:var(--muted);word-break:break-word}
 .fislog li s{color:#c4170c;text-decoration-color:rgba(196,23,12,.5)}
 /*escuro*/:where(:root[data-theme="dark"]) .fislog li s{color:#f4857e}
+
+/* fiscal: responsável/conferência como etiqueta e linha enviada em verde claro (como na planilha) */
+.fisst.pes{background:rgba(86,107,175,.13);color:#3d4f8f}
+/*escuro*/:where(:root[data-theme="dark"]) .fisst.pes{color:#a0abd4}
+.fistab tr.r-ok td{background:rgba(52,199,89,.09)}
+.fistab tr.r-ok:hover td{background:rgba(52,199,89,.16)}
+.fistab.ed tr.r-ok td[data-c]:hover{background:rgba(52,199,89,.2)}
+.fisedops button .fisst.pes{font-weight:600}

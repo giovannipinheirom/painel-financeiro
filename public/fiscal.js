@@ -53,7 +53,7 @@ const FIS_PERFIL = {
       if(/enviad|sem movimento|entregue|conclu/.test(t)) return 'ok';
       if(/suspens|proxima|nao e nossa|baixad|inativ|encerrad/.test(t)) return 'na';
       return 'pend'; }, // a apurar, apurado, conferido, verificar a empresa…
-    vazio: () => 'A apurar',
+    vazio: () => '', // em branco = ainda não apurada (a célula fica vazia, como na planilha)
   },
   obrigacoes: {
     rot: { ok:'Entregues', pend:'Faltam entregar', atr:'Com problema', na:'Não se aplica' },
@@ -75,13 +75,16 @@ const FIS_ROT_PADRAO = { ok:'Em dia / concluídos', pend:'Pendentes', atr:'Atras
 // opções que aparecem ao clicar numa célula de situação (além das que já estão em uso na planilha)
 const FIS_OPCOES = {
   parcelamento: ['Enviado','Salvo','Emitido','Ocorrência','Encerrado'],
-  fechamento:   ['A apurar','Apurado','Conferido','Enviado','Sem Movimento','Ocorrência','Apuração Suspensa','Próxima Apuração','Não é nossa'],
+  fechamento:   ['Apurado','Conferido','Enviado','Sem Movimento','Ocorrência','Apuração Suspensa','Próxima Apuração','Não é nossa'],
   obrigacoes:   ['Dispensada','Sem I.E','Matriz','Simples','Ocorrência'],
 };
+// nomes que aparecem para escolher nas colunas Responsável e Conferência (além dos que já estão na planilha)
+const FIS_PESSOAS = ['Michele','Luma','Douglas','Gabriel'];
+const fisColPessoa = h => /^(respons|confer)/.test(norm(h).trim());
 // colunas de uma planilha começada do zero no site
 const FIS_COLS_NOVO = {
   parcelamento: ['Empresa','CNPJ','Responsável','Órgão','Modalidade','Parcela','Valor','Vencimento','Status','Observações'],
-  fechamento:   ['Empresa','CNPJ','Responsável','Tributação','Status','Observações'],
+  fechamento:   ['Empresa','CNPJ','Responsável','Conferência','Tributação','Status','Observações'],
   obrigacoes:   ['Empresa','CNPJ','Responsável','Tributação','DCTFWeb','EFD-Reinf','EFD Contribuições','SPED Fiscal','DeSTDA','Observações'],
 };
 
@@ -345,7 +348,8 @@ function fisDesenharTipo(){
   const celula = (l, r, i) => {
     const v = l[i]||'', j = X.status.indexOf(i);
     if(j>=0 && X.valida[r]){ const c = X.cel[r][j]; if(c){ const txt = v ? (X.P && fs.tipo==='obrigacoes' && c==='ok' && fisData(v) ? '✓ '+v : v) : X.vazio(l);
-        return `<td data-c="${i}"><span class="fisst ${c}${v?'':' vazio'}">${esc(txt)}</span></td>`; } }
+        if(txt) return `<td data-c="${i}"><span class="fisst ${c}${v?'':' vazio'}">${esc(txt)}</span></td>`; } }
+    if(v && fisColPessoa(a.cab[i])) return `<td data-c="${i}"><span class="fisst pes">${esc(v)}</span></td>`;
     return `<td data-c="${i}" class="${X.money.includes(i)||(v && !isNaN(fisNum(v)) && v.length<12)?'num':''}${i===X.emp?' emp':''}" title="${v.length>40?esc(v):''}">${esc(v)}</td>`;
   };
   // a tabela é redesenhada a cada alteração: guarda a rolagem para não pular de lugar
@@ -391,7 +395,7 @@ function fisDesenharTipo(){
 function fisLegenda(tipo, X){
   if(!X.P) return 'A situação é lida das colunas com status (ok, pago, entregue, pendente, atrasado…).';
   if(tipo==='obrigacoes') return 'Data na célula = entregue. Dispensada, Sem I.E, Matriz ou Simples = não se aplica. Célula em branco = falta entregar.';
-  if(tipo==='fechamento') return 'Enviado e Sem Movimento contam como concluídos; A apurar, Apurado e Conferido como em andamento; Apuração Suspensa, Próxima Apuração e Não é nossa ficam à parte. Status em branco = a apurar.';
+  if(tipo==='fechamento') return 'Enviado e Sem Movimento contam como concluídos; em branco (não apurada), Apurado e Conferido como em andamento; Apuração Suspensa, Próxima Apuração e Não é nossa ficam à parte. Status em branco = ainda não apurada. Linha verde = enviada.';
   return 'Enviado conta como concluído; Salvo e Emitido como a enviar; Ocorrência à parte. Status em branco = a enviar, exceto quem paga em débito automático.';
 }
 function fisAbasLateral(){
@@ -485,8 +489,11 @@ function fisEdOpcoes(a, X, r, c){
     const lv = l.slice(); lv[c] = ''; add('', 'Em branco'+(X.vazio(lv) ? ' ('+X.vazio(lv)+')' : ''));
   } else {
     // sugestões só nas colunas que repetem valores (responsável, regime, órgão…), não em CNPJ ou observação
+    const pessoa = fisColPessoa(a.cab[c]);
+    if(pessoa) FIS_PESSOAS.forEach(v=>add(v));
     const cont = new Map(); a.linhas.forEach(x=>{ if(x[c] && x[c].length<=60) cont.set(x[c], (cont.get(x[c])||0)+1); });
-    if([...cont.values()].some(n=>n>1)) [...cont.keys()].sort((x,y)=>x.localeCompare(y,'pt-BR')).slice(0,300).forEach(v=>add(v));
+    if(pessoa || [...cont.values()].some(n=>n>1)) [...cont.keys()].sort((x,y)=>x.localeCompare(y,'pt-BR')).slice(0,300).forEach(v=>add(v));
+    if(pessoa){ out.forEach(o=>{ o.cls = 'pes'; }); add('', 'Em branco'); out[out.length-1].cls = 'pes'; }
   }
   return out;
 }
@@ -582,9 +589,9 @@ async function fisNovaLinha(){
   let cols = a.cab.map((_,i)=>i).filter(i=>!X.status.includes(i));
   if(X.emp>=0) cols = [X.emp, ...cols.filter(i=>i!==X.emp)];
   cols = cols.slice(0, 14);
-  const html = cols.map(i=>{ const vs = [...new Set(a.linhas.map(l=>l[i]).filter(v=>v && v.length<=60))];
-      const rep = vs.length < a.linhas.filter(l=>l[i]).length;
-      return `<label class="fld"><span>${esc(a.cab[i])}${i===X.emp?' *':''}</span><input data-c="${i}" maxlength="300"${rep?` list="fisDl${i}"`:''}>${rep?`<datalist id="fisDl${i}">${vs.sort((x,y)=>x.localeCompare(y,'pt-BR')).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</label>`; }).join('');
+  const html = cols.map(i=>{ const pes = fisColPessoa(a.cab[i]), vs = [...new Set([...(pes ? FIS_PESSOAS : []), ...a.linhas.map(l=>l[i]).filter(v=>v && v.length<=60)])];
+      const rep = pes || vs.length < a.linhas.filter(l=>l[i]).length;
+      return `<label class="fld"><span>${esc(a.cab[i])}${i===X.emp?' *':''}</span><input data-c="${i}" maxlength="300"${rep?` list="fisDl${i}"`:''}>${rep?`<datalist id="fisDl${i}">${(pes ? vs : vs.sort((x,y)=>x.localeCompare(y,'pt-BR'))).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</label>`; }).join('');
   if(!await fisModal('Nova empresa', `Entra no fim da aba ${a.nome}. As colunas de situação começam em branco e você muda direto na tabela.`, html, 'Adicionar')) return;
   const linha = a.cab.map((_,i)=>fisVal(`[data-c="${i}"]`) || '');
   const nome = X.emp>=0 ? linha[X.emp] : linha.find(Boolean);
