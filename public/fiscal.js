@@ -680,13 +680,30 @@ function fisMover(dr, dc, estender){
   i = Math.max(0, Math.min(vis.length-1, i+dr));
   fisSel(vis[i], Math.max(0, Math.min(a.cab.length-1, de.c+dc)), true, estender);
 }
+// Ctrl+seta, como no Excel: dentro de um trecho preenchido vai até o fim dele; senão pula para a próxima célula preenchida
+// (ou para a borda da tabela, se não houver mais nenhuma). Com Shift, seleciona até lá.
+function fisSalto(dr, dc, estender){
+  const a = fisAbaObj(); if(!a || !fs.sel) return;
+  const vis = fisLinhasVis(), de = estender ? (fs.selFim || fs.sel) : fs.sel;
+  const ok = (i, c) => i>=0 && i<vis.length && c>=0 && c<a.cab.length;
+  const tem = (i, c) => !!String(a.linhas[vis[i]][c]||'').trim();
+  const i0 = vis.indexOf(de.r); if(i0<0) return;
+  let i = i0+dr, c = de.c+dc;
+  if(!ok(i, c)) return;
+  if(tem(i0, de.c) && tem(i, c)) while(ok(i+dr, c+dc) && tem(i+dr, c+dc)){ i += dr; c += dc; }
+  else { while(ok(i, c) && !tem(i, c)){ i += dr; c += dc; } if(!ok(i, c)){ i -= dr; c -= dc; } }
+  fisSel(vis[i], c, true, estender);
+}
 const fisTeclado = () => !$('v-fiscal').hidden && fs.tipo && fisPodeEditar() && (!fed.el || fed.el.hidden) && !document.querySelector('.modal:not([hidden])')
   && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) && fisSelOk();
 document.addEventListener('keydown', e=>{
   if(!fisTeclado()) return;
   const { r, c } = fs.sel, k = e.key, mod = e.ctrlKey || e.metaKey || e.altKey;
   const mov = { ArrowDown:[1,0], ArrowUp:[-1,0], ArrowRight:[0,1], ArrowLeft:[0,-1] }[k];
+  if(mov && (e.ctrlKey || e.metaKey) && !e.altKey){ e.preventDefault(); return fisSalto(...mov, e.shiftKey); }
   if(mov && !mod){ e.preventDefault(); return fisMover(...mov, e.shiftKey); }
+  if((k==='Home' || k==='End') && (e.ctrlKey || e.metaKey)){ e.preventDefault(); const vis = fisLinhasVis(), a = fisAbaObj(); if(!vis.length || !a) return;
+    return k==='Home' ? fisSel(vis[0], 0, true, e.shiftKey) : fisSel(vis[vis.length-1], a.cab.length-1, true, e.shiftKey); }
   if((k==='a' || k==='A') && (e.ctrlKey || e.metaKey)){ e.preventDefault(); const vis = fisLinhasVis(), a = fisAbaObj(); if(!vis.length || !a) return;
     fs.sel = { r:vis[0], c:0, aba:fs.aba[fs.tipo], tipo:fs.tipo }; fs.selFim = { r:vis[vis.length-1], c:a.cab.length-1 }; return fisPintarSel(); }
   if(k==='Tab'){ e.preventDefault(); return fisMover(0, e.shiftKey ? -1 : 1); }
