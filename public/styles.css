@@ -1671,3 +1671,56 @@ body.has-side.setor-fiscal main > #v-fiscal{max-width:none}
 .fistab{font-size:13px}
 .fistab td{padding:7px 10px}
 @media (max-width:900px){ body.has-side.setor-fiscal main{padding-left:12px;padding-right:12px} }
+
+/* fiscal: visão geral com um painel por controle */
+.fdash{border:1px solid transparent;background:var(--lg-bg) padding-box, var(--lg-aro) border-box;box-shadow:inset 0 4px 0 var(--c),var(--lg-rim),var(--lg-sombra);border-radius:22px;padding:18px 20px 20px;margin-bottom:18px;min-width:0}
+.fdh{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.fdh .av svg{width:22px;height:22px}
+.fdt{flex:1;min-width:0}
+.fdt h2{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.fdt .meta{font-size:12.5px;color:var(--muted)}
+.fdks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.fdk{text-align:left;border:0;font:inherit;color:var(--ink);background:var(--lg-bg-claro);box-shadow:var(--lg-rim),var(--lg-sombra-leve);border-radius:14px;padding:11px 13px;border-left:4px solid #8e8e93;min-width:0}
+button.fdk{cursor:pointer;transition:filter .15s}
+button.fdk:hover{filter:brightness(.97)}
+.fdk.tot{border-left-color:#566BAF}
+.fdk.ok{border-left-color:#34c759} .fdk.pend{border-left-color:#ff9500} .fdk.atr{border-left-color:#ff3b30} .fdk.na{border-left-color:#c7c7cc}
+/*escuro*/:where(:root[data-theme="dark"]) .fdk.na{border-left-color:#525255}
+.fdk span{display:block;font-size:12px;color:var(--muted);font-weight:600}
+.fdk b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin:2px 0 1px;white-space:nowrap}
+.fdk b em{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}
+.fdk small{display:block;font-size:11.5px;color:var(--muted);line-height:1.35}
+.fdprog{margin-bottom:16px}
+.fdprogt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}
+.fdprogt span{color:var(--muted);font-size:12.5px}
+.fdbar{display:flex;gap:2px;height:8px;border-radius:99px;overflow:hidden;background:var(--fill);min-width:0}
+.fdbar.alta{height:12px}
+.fdbar.vazia{background:var(--fill)}
+.fdbar i{display:block;height:100%;min-width:3px}
+.fdbar i:first-child{border-radius:99px 0 0 99px} .fdbar i:last-child{border-radius:0 99px 99px 0} .fdbar i:only-child{border-radius:99px}
+.fdbar .ok,.fdleg .ok{background:#34c759} .fdbar .pend,.fdleg .pend{background:#ff9500} .fdbar .atr,.fdleg .atr{background:#ff3b30} .fdbar .na,.fdleg .na{background:#c7c7cc}
+.fdleg{display:flex;gap:14px;flex-wrap:wrap;margin-top:7px;font-size:12px;color:var(--muted)}
+.fdleg span{display:inline-flex;align-items:center;gap:6px}
+.fdleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.fdgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.fdp{background:var(--lg-bg-claro);box-shadow:var(--lg-rim),var(--lg-sombra-leve);border-radius:16px;padding:13px 14px;min-width:0}
+.fdp h3{font-size:14px;font-weight:700;margin-bottom:8px;display:flex;align-items:baseline;gap:6px}
+.fdp h3 small{font-size:12px;font-weight:600;color:var(--muted)}
+.fdlist{display:flex;flex-direction:column;gap:2px;max-height:330px;overflow:auto}
+.fdrow{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;align-items:center;gap:10px;border:0;background:none;font:inherit;color:var(--ink);text-align:left;padding:5px 6px;border-radius:8px;width:100%}
+button.fdrow[data-ir]{cursor:pointer}
+button.fdrow[data-ir]:hover{background:var(--tint-cl)}
+.fdn{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fdn i{color:var(--muted);font-weight:500}
+.fdv{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fdv b{color:var(--ink)}
+.fdv em{font-style:normal;color:#c93400}
+/*escuro*/:where(:root[data-theme="dark"]) .fdv em{color:#fc9c7a}
+.fdfalta{list-style:none;margin:0 0 8px;padding:0;max-height:330px;overflow:auto}
+.fdfalta li{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.fdfalta li b{font-weight:600;margin-right:auto}
+.fdfalta li small{width:100%;color:var(--muted);font-size:11.5px}
+.fdfalta li.atr{box-shadow:inset 3px 0 0 #ff3b30;padding-left:9px}
+.fdok{font-size:13px;color:var(--muted);padding:10px 2px}
+@media (max-width:600px){ .fdash{padding:14px} .fdk b{font-size:20px} .fdrow{grid-template-columns:minmax(80px,40%) 1fr auto} }
+:root[data-theme="dark"] .fdv em{color:#ffc069}

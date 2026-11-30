@@ -234,6 +234,7 @@ function fisResumo(dados, tipo){
 async function abrirFiscal(tipo){
   if(tipo && !FIS_TIPOS[tipo]) tipo='';
   fs.tipo = tipo; fisLimparFiltros();
+  if(tipo && fs.filtroIni){ Object.assign(fs, fs.filtroIni); fs.filtroIni = null; } // veio de um clique na visão geral
   [...$('fisTabs').children].forEach(b=>b.classList.toggle('on', b.dataset.t===tipo));
   document.querySelectorAll('#sbFis [data-fis]').forEach(a=>a.classList.toggle('on', a.dataset.fis===tipo));
   $('fisTit').textContent = tipo ? FIS_TIPOS[tipo].nome : 'Fiscal';
@@ -241,7 +242,8 @@ async function abrirFiscal(tipo){
   document.title = (tipo ? FIS_TIPOS[tipo].nome : 'Fiscal')+' · Painel do consultor';
   $('fisHome').hidden = !!tipo; $('fisTipo').hidden = !tipo;
   fisAbasLateral();
-  if(!tipo){ $('fisHome').innerHTML = fs.resumos ? '' : '<div class="nodata">Carregando…</div>'; if(fs.resumos) fisDesenharHome(); await fisCarregarResumos(); return fisDesenharHome(); }
+  if(!tipo){ $('fisHome').innerHTML = fs.resumos ? '' : '<div class="nodata">Carregando…</div>'; if(fs.resumos) fisDesenharHome();
+    await fisCarregarResumos(); fisDesenharHome(); await fisCarregarHome(); return fisDesenharHome(); }
   fisCarregarResumos();
   if(!fs.dados[tipo]){ $('fisHist').innerHTML='<li class="none">Carregando…</li>'; $('fisView').innerHTML='<div class="nodata">Carregando planilha…</div>'; }
   else fisDesenharTipo();
@@ -252,9 +254,9 @@ async function fisCarregarResumos(){
   for(const t in FIS_TIPOS){ const r = fs.resumos[t] && fs.resumos[t].resumo, el=$('sbFisN-'+t), n = r ? (r.pend||0)+(r.atr||0) : 0;
     if(el){ el.textContent = n || ''; el.className = r && r.atr ? 'alerta' : ''; el.title = n ? `${r.pend||0} pendente(s) e ${r.atr||0} ocorrência(s) em ${r.aba||'a aba atual'}` : ''; } }
 }
-async function fisCarregarTipo(tipo){
+async function fisCarregarTipo(tipo, paraHome){
   try{
-    const d = await api('fiscal?tipo='+tipo); if(fs.tipo!==tipo) return;
+    const d = await api('fiscal?tipo='+tipo); if(fs.tipo!==tipo && !paraHome) return;
     fs.dados[tipo] = { historico: d.historico, versoes: new Map(d.atual ? [[d.atual.id, d.atual]] : []) };
     if(!fs.verId[tipo] || !d.historico.some(h=>h.id===fs.verId[tipo])) fs.verId[tipo] = d.atual ? d.atual.id : null;
     await fisGarantirVersao(tipo);
@@ -268,32 +270,94 @@ async function fisGarantirVersao(tipo){
 const fisVersao = () => { const D=fs.dados[fs.tipo]; return D && fs.verId[fs.tipo] ? D.versoes.get(fs.verId[fs.tipo]) : null; };
 
 /* ---------- tela inicial do fiscal ---------- */
-function fisBarra(r){
-  const t = (r.ok||0)+(r.pend||0)+(r.atr||0)+(r.na||0);
-  if(!t) return '';
-  const p = k => (100*(r[k]||0)/t).toFixed(1)+'%';
-  return `<div class="fisbar"><i class="ok" style="width:${p('ok')}"></i><i class="pend" style="width:${p('pend')}"></i><i class="atr" style="width:${p('atr')}"></i><i class="na" style="width:${p('na')}"></i></div>`;
+/* ---------- visão geral: um painel (dash) por controle, com o mês mais recente de cada planilha ---------- */
+const FIS_DASH = {
+  parcelamento: { un:'parcelamentos', rot:{ ok:'Enviados', pend:'Faltam enviar', atr:'Ocorrências', na:'Débito automático' },
+    sub:{ ok:'parcelamentos já enviados', pend:'salvos, emitidos ou em branco', atr:'marcados como ocorrência', na:'pagam sozinhos, não precisa enviar' }, branco:'Em branco (a enviar)' },
+  fechamento:   { un:'empresas', rot:{ ok:'Fechadas', pend:'Faltam fechar', atr:'Ocorrências', na:'Suspensas e outras' },
+    sub:{ ok:'enviado ou sem movimento', pend:'em branco, apurado ou conferido', atr:'marcadas como ocorrência', na:'suspensa, próxima apuração, não é nossa' }, branco:'Em branco (não apurada)' },
+  obrigacoes:   { un:'empresas', rot:{ ok:'Tudo entregue', pend:'Com obrigação pendente', atr:'Com problema', na:'Nada a entregar' },
+    sub:{ ok:'empresas com todas as obrigações entregues', pend:'falta entregar pelo menos uma', atr:'alguma obrigação com erro ou multa', na:'tudo dispensado ou não se aplica' } },
+};
+const fisPct = (n, t) => t ? Math.round(100*n/t) : 0;
+const fisN = n => (n||0).toLocaleString('pt-BR');
+// barra empilhada ok / pendente / problema / à parte, com a explicação no passar do mouse
+function fisBarraDash(c, rot, alta){
+  const t = (c.ok||0)+(c.pend||0)+(c.atr||0)+(c.na||0); if(!t) return '<div class="fdbar vazia"></div>';
+  return `<div class="fdbar${alta?' alta':''}">${['ok','pend','atr','na'].map(k=>c[k] ? `<i class="${k}" style="flex:${c[k]}" title="${esc(rot[k])}: ${fisN(c[k])} (${fisPct(c[k],t)}%)"></i>` : '').join('')}</div>`;
+}
+async function fisCarregarHome(){
+  await Promise.all(Object.keys(FIS_TIPOS).map(t => fs.resumos && fs.resumos[t] && (!fs.dados[t] || !fs.dados[t].versoes.has(fs.resumos[t].id)) ? fisCarregarTipo(t, true) : null));
+}
+function fisDash(t){
+  const T = FIS_TIPOS[t], x = fs.resumos[t], D = fs.dados[t], M = FIS_DASH[t];
+  const cab = (meta) => `<div class="fdh"><div class="av" style="--c:${T.cor}">${ICON[T.ic]}</div><div class="fdt"><h2>${esc(T.nome)}</h2><div class="meta">${meta}</div></div><a class="btn sm" href="#fiscal/${t}">Abrir →</a></div>`;
+  if(!x) return `<section class="fdash" style="--c:${T.cor}">${cab(esc(T.desc))}<div class="nodata">Nenhuma planilha ainda. <a href="#fiscal/${t}">Importar ou começar do zero →</a></div></section>`;
+  const v = D && D.historico[0] && D.versoes.get(D.historico[0].id);
+  if(!v) return `<section class="fdash" style="--c:${T.cor}">${cab('Carregando…')}<div class="nodata">Carregando…</div></section>`;
+  const a = v.dados.abas[fisAbaPadrao(v.dados.abas)], X = fisAnalisar(a, t), R = M.rot;
+  const rows = a.linhas.map((_,i)=>i).filter(i=>X.valida[i]), total = rows.length;
+  const c = { ok:0, pend:0, atr:0, na:0 }; rows.forEach(i=>{ if(X.cls[i]) c[X.cls[i]]++; });
+  const conta = c.ok+c.pend+c.atr; // o que entra na conta do "concluído" (sem os que ficam à parte)
+  const nome = i => X.emp>=0 ? a.linhas[i][X.emp] : a.linhas[i].find(Boolean);
+  const resp = i => X.resp>=0 ? (a.linhas[i][X.resp]||'') : '';
+  const meta = `Aba <b>${esc(a.nome)}</b> · atualizado em ${esc(dataBR(v.editadoEm || v.enviadoEm))}`;
+  const tile = (k, n, extra) => `<button type="button" class="fdk ${k}" data-ir="${t}" data-cls="${k}" title="Abrir ${esc(T.nome)} só com ${esc(R[k].toLowerCase())}"><span>${esc(R[k])}</span><b>${fisN(n)}${extra||''}</b><small>${esc(M.sub[k])}</small></button>`;
+  // obrigações: contagem por declaração (célula a célula)
+  let cel = null;
+  if(X.matriz){ cel = { ok:0, pend:0, atr:0, na:0 }; rows.forEach(i=>X.cel[i].forEach(k=>{ if(k) cel[k]++; })); }
+  const empresasDistintas = t==='parcelamento' && X.emp>=0 ? new Set(rows.map(i=>norm(a.linhas[i][X.emp]).trim())).size : 0;
+  const tiles = `<div class="fdks">
+    <div class="fdk tot"><span>${t==='parcelamento' ? 'Parcelamentos' : 'Empresas'}</span><b>${fisN(total)}</b><small>${empresasDistintas ? `de ${fisN(empresasDistintas)} empresa(s)` : 'no mês'}</small></div>
+    ${tile('ok', c.ok, conta ? ` <em>${fisPct(c.ok, conta)}%</em>` : '')}${tile('pend', c.pend)}${tile('atr', c.atr)}${c.na ? tile('na', c.na) : ''}
+    ${cel ? `<div class="fdk tot"><span>Declarações entregues</span><b>${fisN(cel.ok)} <em>de ${fisN(cel.ok+cel.pend+cel.atr)}</em></b><small>${fisPct(cel.ok, cel.ok+cel.pend+cel.atr)}% · faltam ${fisN(cel.pend+cel.atr)}</small></div>` : ''}
+  </div>`;
+  const prog = `<div class="fdprog"><div class="fdprogt"><b>${fisPct(c.ok, conta)}% concluído</b><span>${fisN(c.ok)} de ${fisN(conta)} ${M.un}${c.na ? ` · ${fisN(c.na)} à parte` : ''}</span></div>${fisBarraDash(c, R, true)}
+    <div class="fdleg">${['ok','pend','atr','na'].filter(k=>c[k]).map(k=>`<span><i class="${k}"></i>${esc(R[k])} ${fisN(c[k])}</span>`).join('')}</div></div>`;
+  // painel 1: por status (ou por obrigação)
+  let p1 = '';
+  if(X.matriz){
+    const linhas = X.status.map((col,j)=>{ const k = { ok:0, pend:0, atr:0, na:0 }; rows.forEach(i=>{ const s = X.cel[i][j]; if(s) k[s]++; });
+      return { nome:a.cab[col], k, n:k.ok+k.pend+k.atr }; }).filter(o=>o.n || o.k.na);
+    p1 = `<div class="fdp"><h3>Por obrigação</h3><div class="fdlist">${linhas.map(o=>`<div class="fdrow" title="${esc(o.nome)}: ${fisN(o.k.ok)} entregue(s), ${fisN(o.k.pend)} falta(m), ${fisN(o.k.atr)} com problema, ${fisN(o.k.na)} não se aplica">
+        <span class="fdn">${esc(o.nome)}</span>${fisBarraDash(o.k, { ok:'Entregues', pend:'Faltam', atr:'Com problema', na:'Não se aplica' })}<span class="fdv">${o.n ? `<b>${fisN(o.k.ok)}</b> de ${fisN(o.n)}${o.k.pend+o.k.atr ? ` · <em>faltam ${fisN(o.k.pend+o.k.atr)}</em>` : ''}` : 'não se aplica'}</span></div>`).join('')}</div></div>`;
+  } else if(X.status.length===1){
+    const col = X.status[0], cont = new Map();
+    rows.forEach(i=>{ const v = a.linhas[i][col]||''; const g = cont.get(v) || { n:0, k:X.cls[i] }; g.n++; cont.set(v, g); });
+    const vs = [...cont.entries()].sort((p,q)=>q[1].n-p[1].n), max = Math.max(...vs.map(e=>e[1].n));
+    p1 = `<div class="fdp"><h3>Por status</h3><div class="fdlist">${vs.map(([v,g])=>`<button type="button" class="fdrow" data-ir="${t}" data-sv="${esc(v||'(em branco)')}" title="Abrir só com ${esc(v||'status em branco')}">
+        <span class="fdn"><span class="fisst ${g.k}${v?'':' vazio'}">${esc(v || M.branco || 'Em branco')}</span></span><div class="fdbar"><i class="${g.k}" style="flex:0 0 ${(100*g.n/max).toFixed(1)}%"></i></div><span class="fdv"><b>${fisN(g.n)}</b> · ${fisPct(g.n, total)}%</span></button>`).join('')}</div></div>`;
+  }
+  // painel 2: por responsável
+  let p2 = '';
+  if(X.resp>=0){
+    const pes = new Map();
+    rows.forEach(i=>{ const r = resp(i), g = pes.get(r) || { ok:0, pend:0, atr:0, na:0 };
+      if(X.matriz) X.cel[i].forEach(k=>{ if(k) g[k]++; }); else if(X.cls[i]) g[X.cls[i]]++;
+      pes.set(r, g); });
+    const ps = [...pes.entries()].sort((p,q)=>(q[1].ok+q[1].pend+q[1].atr)-(p[1].ok+p[1].pend+p[1].atr) || p[0].localeCompare(q[0],'pt-BR'));
+    p2 = `<div class="fdp"><h3>Por responsável${X.matriz ? ' <small>(declarações)</small>' : ''}</h3><div class="fdlist">${ps.map(([r,g])=>{ const n = g.ok+g.pend+g.atr;
+        return `<button type="button" class="fdrow" ${r ? `data-ir="${t}" data-resp="${esc(r)}"` : ''} title="${esc(r||'Sem responsável')}: ${fisN(g.ok)} concluído(s) de ${fisN(n)}">
+        <span class="fdn">${r ? `<span class="fisst pes">${esc(r)}</span>` : '<i>Sem responsável</i>'}</span>${fisBarraDash(g, R)}<span class="fdv"><b>${fisN(g.ok)}</b> de ${fisN(n)}${g.pend+g.atr ? ` · <em>faltam ${fisN(g.pend+g.atr)}</em>` : ''}</span></button>`; }).join('')}</div></div>`;
+  }
+  // painel 3: o que falta
+  const falta = rows.filter(i=>X.cls[i]==='atr').concat(rows.filter(i=>X.cls[i]==='pend'));
+  const oque = i => X.matriz ? X.status.filter((_,j)=>X.cel[i][j]==='pend' || X.cel[i][j]==='atr').map(col=>a.cab[col]) : [];
+  const p3 = `<div class="fdp"><h3>${esc(R.pend)}${c.atr ? ' e ocorrências' : ''} <small>${fisN(falta.length)}</small></h3>${falta.length ? `<ul class="fdfalta">${falta.slice(0,10).map(i=>{ const o = oque(i), st = X.status.length===1 ? a.linhas[i][X.status[0]] : '';
+      return `<li class="${X.cls[i]}"><b>${esc(nome(i)||'')}</b>${resp(i) ? `<span class="fisst pes">${esc(resp(i))}</span>` : ''}${st ? `<span class="fisst ${X.cls[i]}">${esc(st)}</span>` : ''}${o.length ? `<small>${esc(o.slice(0,4).join(', '))}${o.length>4 ? ` +${o.length-4}` : ''}</small>` : ''}</li>`; }).join('')}</ul>
+      ${falta.length>10 ? `<button type="button" class="btn sm" data-ir="${t}" data-cls="pend">Ver todas as ${fisN(falta.length)} →</button>` : ''}` : '<div class="fdok">Tudo em dia neste mês 🎉</div>'}</div>`;
+  return `<section class="fdash" style="--c:${T.cor}">${cab(meta)}${tiles}${prog}<div class="fdgrid">${p1}${p2}${p3}</div></section>`;
 }
 function fisDesenharHome(){
-  if(!fs.resumos){ return; }
-  const tot = { ok:0, pend:0, atr:0 }, envs = Object.values(fs.resumos).filter(Boolean);
-  envs.forEach(x=>{ const r=x.resumo||{}; ['ok','pend','atr'].forEach(k=>tot[k]+=r[k]||0); });
-  const k = (l,v,d,c,ic) => `<div class="okpi" style="--c:${c}"><div class="oic">${ICON[ic]}</div><div class="ol">${l}</div><div class="ov">${v}</div><div class="od">${d}</div></div>`;
-  $('fisHome').innerHTML = `<div class="okpis">
-      ${k('Planilhas no painel', `${envs.length} de 3`, envs.length===3 ? 'os três controles estão no ar' : 'envie as que faltam abaixo', '#566BAF', 'upload')}
-      ${k('Concluídos', tot.ok.toLocaleString('pt-BR'), 'enviados, entregues ou sem movimento', '#34c759', 'check')}
-      ${k('Pendentes', tot.pend.toLocaleString('pt-BR'), 'a enviar, a apurar ou faltam entregar', '#ff9500', 'cal')}
-      ${k('Ocorrências', `<span class="${tot.atr?'neg':''}">${tot.atr.toLocaleString('pt-BR')}</span>`, 'marcadas como ocorrência ou com problema', '#d70015', 'alert')}
-    </div>
-    <div class="sec2"><h2>Controles</h2><span>números do mês mais recente de cada planilha</span></div>
-    <div class="cards fiscards">${Object.entries(FIS_TIPOS).map(([t,T])=>{
-      const x = fs.resumos[t], r = x && x.resumo || {}, R = (FIS_PERFIL[t]||{}).rot || FIS_ROT_PADRAO;
-      return `<a class="ecard" href="#fiscal/${t}" style="--c:${T.cor}">
-        <div class="t"><div class="av" style="--c:${T.cor}">${ICON[T.ic]}</div><div style="min-width:0"><h2>${esc(T.nome)}</h2><div class="meta">${x ? (r.aba ? 'Aba '+esc(r.aba)+' · ' : '')+esc(x.arquivo) : esc(T.desc)}</div></div></div>
-        ${x ? `<div class="mk fismk"><div><span>${esc(R.ok)}</span><b class="ok">${r.ok||0}</b></div><div><span>${esc(R.pend)}</span><b class="pend">${r.pend||0}</b></div><div><span>${esc(R.atr)}</span><b class="atr">${r.atr||0}</b></div></div>${fisBarra(r)}`
-            : `<div class="nodata">Nenhuma planilha enviada ainda</div>`}
-        <div class="ft"><span>${x ? 'Atualizado em '+esc(dataBR(x.editadoEm || x.enviadoEm)) : 'Clique para começar'}</span><span class="go">Abrir →</span></div></a>`; }).join('')}</div>`;
+  if(!fs.resumos || fs.tipo) return;
+  $('fisHome').innerHTML = Object.keys(FIS_TIPOS).map(fisDash).join('');
 }
+// clicar num número, status ou responsável abre o controle já filtrado
+$('fisHome').addEventListener('click', e=>{
+  const b = e.target.closest('[data-ir]'); if(!b) return;
+  fs.filtroIni = { cls:b.dataset.cls||'', sv:b.dataset.sv||'', resp:b.dataset.resp||'' };
+  location.hash = 'fiscal/'+b.dataset.ir;
+});
 
 /* ---------- tela de um controle ---------- */
 function fisAbaAtual(v){

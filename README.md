@@ -41,7 +41,7 @@ Em cada mês há busca, filtros por empresa, responsável e status, e a situaç�
 | Fechamento fiscal | Enviado, Sem Movimento | A apurar (em branco), Apurado, Conferido | Ocorrência | Apuração Suspensa, Próxima Apuração, Não é nossa |
 | Obrigações acessórias | Data na célula (entregue) | Célula em branco (falta) | — | Dispensada, Sem I.E, Matriz, Simples |
 
-A **Visão geral fiscal** junta os números do mês mais recente dos três controles. O setor fiscal fica só na área do consultor: os clientes não veem nada dele.
+A **Visão geral fiscal** tem um painel para cada controle, com o mês mais recente: quantos já foram enviados/fechados/entregues e quantos faltam (com %), a contagem por status, por obrigação (nas obrigações acessórias) e por responsável, e a lista do que falta. Clicar num número, status ou responsável abre o controle já filtrado. O setor fiscal fica só na área do consultor: os clientes não veem nada dele.
 
 O site aceita dois modelos de planilha: o de conciliação (abas **DRE FINANCEIRO** e **Base Dash**) e o de relatório gerencial (abas **D.R.E Gerencial**, **DASH** e, quando houver aplicações, **SALDOS E APLICAÇÕES**). A planilha é lida no navegador. O servidor guarda só o painel já processado (em JSON), e o arquivo original não fica salvo.
 
