@@ -29,6 +29,8 @@ A versão atual é editada direto na tabela, e tudo é salvo na hora:
 - **Colunas e aba**: renomear ou excluir a aba, criar ou apagar colunas. Para renomear uma coluna, use a setinha no título dela.
 - **Alterações** mostra o que foi mudado no site (de → para, com data). **Baixar Excel** gera um .xlsx com todas as abas.
 
+**Senhas dos clientes**: o olhinho na primeira coluna de cada empresa abre uma janela com as senhas dela (o conteúdo do .txt da rede). Cole o texto ou arraste o .txt na janela e salve; depois é só clicar numa linha para copiar (em "Senha: …" copia só a senha). A mesma empresa (pelo CNPJ, ou pelo nome se não tiver CNPJ) mostra as mesmas senhas nos três controles. As senhas ficam **criptografadas** no banco (AES-256), com uma chave derivada do `SESSION_SECRET` — ou da variável `SENHAS_CHAVE`, se você criar uma. **Se o `SESSION_SECRET` mudar, as senhas salvas não abrem mais**: para poder trocá-lo no futuro, crie antes uma `SENHAS_CHAVE` fixa (e cadastre as senhas depois disso).
+
 Versões antigas do histórico ficam só para consulta. Se duas pessoas mudarem a mesma linha ao mesmo tempo, o site avisa e recarrega a planilha em vez de sobrescrever. Importar uma planilha nova substitui a versão editada (que continua no histórico).
 
 As planilhas têm uma aba por mês. O painel abre direto no mês mais recente até hoje, e os outros meses ficam na barra de abas e na lateral. As abas "Resumo" (tabelas dinâmicas) e as listas de opções que ficam abaixo ou ao lado da tabela são ignoradas.
@@ -108,6 +110,7 @@ api/relatorios.js  envios de planilha e histórico (consultor)
 api/contas.js      contas a pagar (consultor)
 api/contratos.js   contratos e parcelas (consultor)
 api/fiscal.js      planilhas do setor fiscal (parcelamentos, fechamento, obrigações) e edição no site
+api/senhas.js      senhas de cada cliente do fiscal (criptografadas)
 api/publico.js     dados do painel e do calendário para o link do cliente (com senha)
 public/index.html  área do consultor      (+ admin.js)
 public/cliente.html painel do cliente     (+ cliente.js)

@@ -15,7 +15,7 @@ export class HttpError extends Error {
 
 // Cria as tabelas na primeira chamada (não precisa rodar SQL na mão).
 let pronto = null;
-const VERSAO_BANCO = 12;
+const VERSAO_BANCO = 13;
 async function migrar() {
   try {
     const [v] = await sql`select v from esquema_versao limit 1`;
@@ -157,6 +157,14 @@ async function criarTabelas() {
     para text
   )`;
   await sql`create index if not exists fiscal_edicoes_tipo on fiscal_edicoes (tipo, em desc)`;
+  // v13: senhas de cada cliente (texto do .txt), criptografadas; a empresa é o CNPJ ou o nome
+  await sql`create table if not exists fiscal_senhas (
+    chave text primary key,
+    empresa text,
+    arquivo text,
+    cifrado text not null,
+    atualizado_em timestamptz not null default now()
+  )`;
   // v6: PDF anexado a uma conta a pagar (boleto, nota etc.)
   await sql`create table if not exists conta_anexos (
     conta_id text primary key references contas_pagar(id) on delete cascade,

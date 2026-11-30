@@ -234,6 +234,7 @@ function fisResumo(dados, tipo){
 
 /* ---------- navegação ---------- */
 async function abrirFiscal(tipo){
+  if(!fs.senhas) fisCarregarSenhas();
   if(tipo && !FIS_TIPOS[tipo]) tipo='';
   fs.tipo = tipo; fisLimparFiltros();
   if(tipo && fs.filtroIni){ Object.assign(fs, fs.filtroIni); fs.filtroIni = null; } // veio de um clique na visão geral
@@ -414,7 +415,11 @@ function fisDesenharTipo(){
   const temStatus = X.status.length>0, nEmp = X.valida.filter(Boolean).length;
   const sel = (id, rot, vals, atual, cont) => vals.length>1 ? `<select id="${id}" title="${esc(rot)}"><option value="">${esc(rot)}: todos</option>${vals.map(e=>`<option value="${esc(e)}"${e===atual?' selected':''}>${esc(e)}${cont?` (${cont.get(e)})`:''}</option>`).join('')}</select>` : '';
   const svVals = sv>=0 ? [...X.valores.keys()].sort((x,y)=>X.valores.get(y)-X.valores.get(x)) : [];
-  const celula = (l, r, i) => {
+  // olhinho das senhas na primeira coluna de cada empresa
+  const celula = (l, r, i) => { const h = celula0(l, r, i); if(i!==0 || !X.valida[r]) return h;
+    const tem = fs.senhas && fs.senhas.has(fisChaveEmp(a, X, l));
+    return h.replace(/^(<td[^>]*>)/, `$1<button type="button" class="fisolho${tem?' on':''}" title="${tem?'Ver as senhas desta empresa':'Nenhuma senha ainda: clique para adicionar'}">${FIS_OLHO}</button>`); };
+  const celula0 = (l, r, i) => {
     const v = l[i]||'', j = X.status.indexOf(i);
     if(j>=0 && X.valida[r]){ const c = X.cel[r][j]; if(c){ const txt = v ? (X.P && fs.tipo==='obrigacoes' && c==='ok' && fisData(v) ? '✓ '+v : v) : X.vazio(l);
         if(txt) return `<td data-c="${i}"><span class="fisst ${c}${v?'':' vazio'}">${esc(txt)}</span></td>`; } }
@@ -471,6 +476,100 @@ function fisAbasLateral(){
   v.dados.abas.map((a,i)=>[a,i]).reverse().forEach(([a,i])=>{ const at = fisAnalisar(a, fs.tipo).cont.atr;
     const b=document.createElement('a'); b.href='#'; b.className='sbi'+(a.nome===fs.aba[fs.tipo]?' on':''); b.dataset.aba=i;
     b.innerHTML = `${ICON.table}<span>${esc(a.nome)}</span>${at?`<em class="alerta">${at}</em>`:''}`; box.append(b); });
+}
+
+/* ---------- senhas dos clientes (o .txt de cada empresa), abertas pelo olhinho ---------- */
+const FIS_OLHO = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+async function fisCarregarSenhas(){
+  try{ fs.senhas = new Set(await api('senhas')); }catch(e){ fs.senhas = fs.senhas || new Set(); return; }
+  if(fs.tipo && fs.dados[fs.tipo] && !$('v-fiscal').hidden) fisDesenharTipo();
+}
+// a empresa é a mesma nos três controles: pelo CNPJ (só números) ou, sem CNPJ, pelo nome
+function fisChaveEmp(a, X, l){
+  for(const v of l){ const d = String(v||'').trim(); if(/^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}$/.test(d) || /^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(d)) return 'c:'+d.replace(/\D/g,''); }
+  const n = norm(X.emp>=0 ? l[X.emp] : l.find(Boolean)).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+  return n.length>=2 ? 'n:'+n : '';
+}
+const fsn = { el:null, chave:'', emp:'', texto:'', arquivo:'', editando:false };
+function fisSenhaEl(){
+  if(fsn.el) return fsn.el;
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'mSenha'; m.hidden = true;
+  m.innerHTML = `<div class="mbox fissenha"><div class="fsh"><div class="fshi">${FIS_OLHO}</div><div style="flex:1;min-width:0"><h2>Senhas</h2><p class="s" id="fsEmp"></p></div><button type="button" class="fsx" data-fs="fechar" title="Fechar (Esc)">×</button></div><div id="fsCorpo"></div>
+    <input type="file" id="fsArq" accept=".txt,text/plain" hidden></div>`;
+  document.body.append(m); fsn.el = m;
+  m.addEventListener('mousedown', e=>{ if(e.target===m) fisFecharSenhas(); });
+  m.addEventListener('click', e=>{ const b = e.target.closest('[data-fs]'); if(b) fisSenhaAcao(b.dataset.fs, b); });
+  m.querySelector('#fsArq').onchange = e=>{ const f = e.target.files[0]; e.target.value = ''; if(f) fisLerTxt(f); };
+  m.addEventListener('dragover', e=>{ e.preventDefault(); m.querySelector('.fissenha').classList.add('over'); });
+  m.addEventListener('dragleave', e=>{ if(e.target===m) m.querySelector('.fissenha').classList.remove('over'); });
+  m.addEventListener('drop', e=>{ e.preventDefault(); m.querySelector('.fissenha').classList.remove('over'); const f = e.dataTransfer.files[0]; if(f) fisLerTxt(f); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !m.hidden && $('mConf').hidden){ e.stopPropagation(); fisFecharSenhas(); } }, true);
+  return m;
+}
+async function fisAbrirSenhas(r){
+  const a = fisAbaObj(); if(!a || !a.linhas[r]) return;
+  const X = fisAnalisar(a, fs.tipo), l = a.linhas[r], chave = fisChaveEmp(a, X, l);
+  if(!chave) return toast('Esta linha não tem CNPJ nem nome de empresa.');
+  const m = fisSenhaEl();
+  Object.assign(fsn, { chave, emp:fisNomeEmp(a, X, r) || l.find(Boolean), texto:'', arquivo:'', editando:false });
+  m.querySelector('#fsEmp').textContent = fsn.emp + (chave.startsWith('c:') ? ' · CNPJ '+fisCnpj(chave.slice(2)) : '');
+  m.querySelector('#fsCorpo').innerHTML = '<div class="nodata">Carregando…</div>'; m.hidden = false;
+  try{ const d = await api('senhas?chave='+encodeURIComponent(chave)); if(fsn.chave!==chave) return;
+    fsn.texto = d.texto; fsn.arquivo = d.arquivo; fsn.em = d.atualizadoEm; fsn.editando = !d.texto; }
+  catch(e){ falha(e); return fisFecharSenhas(); }
+  fisDesenharSenhas();
+}
+function fisFecharSenhas(){ if(fsn.el){ fsn.el.hidden = true; fsn.el.querySelector('#fsCorpo').innerHTML = ''; } fsn.texto = ''; } // não deixa a senha na tela
+function fisDesenharSenhas(){
+  const c = fsn.el.querySelector('#fsCorpo');
+  if(fsn.editando){
+    c.innerHTML = `<p class="fsdica">${fsn.texto ? 'Edite o texto e salve.' : 'Nenhuma senha cadastrada para esta empresa.'} Cole o conteúdo do .txt abaixo, ou arraste o arquivo para esta janela.</p>
+      <textarea id="fsTxt" spellcheck="false" placeholder="Cole aqui o conteúdo do .txt do cliente…"></textarea>
+      <div class="mact"><button type="button" class="btn left" data-fs="arquivo">Escolher .txt</button>${fsn.texto ? '<button type="button" class="btn" data-fs="cancelar">Cancelar</button>' : ''}<button type="button" class="btn primary" data-fs="salvar">Salvar</button></div>`;
+    const t = c.querySelector('#fsTxt'); t.value = fsn.rascunho != null ? fsn.rascunho : fsn.texto; fsn.rascunho = null; setTimeout(()=>t.focus(), 30);
+    return;
+  }
+  const linhas = fsn.texto.split('\n');
+  c.innerHTML = `<div class="fsinfo">${fsn.arquivo ? esc(fsn.arquivo)+' · ' : ''}atualizado em ${esc(dataBR(fsn.em))} · clique numa linha para copiar (em “Senha: …” copia só a senha)</div>
+    <div class="fslinhas">${linhas.map((l,i)=>l.trim() ? `<button type="button" class="fsl" data-fs="copiar" data-i="${i}" title="${fisValorLinha(l).rotulo ? 'Copiar só o que vem depois dos dois-pontos' : 'Copiar esta linha'}"><span>${esc(l)}</span><i>${fisValorLinha(l).rotulo ? 'copiar '+esc(fisValorLinha(l).rotulo.toLowerCase()) : 'copiar'}</i></button>` : '<div class="fsvazio"></div>').join('')}</div>
+    <div class="mact"><button type="button" class="btn danger left" data-fs="apagar">Apagar</button><button type="button" class="btn" data-fs="editar">Editar</button><button type="button" class="btn" data-fs="arquivo">Trocar pelo .txt</button><button type="button" class="btn primary" data-fs="tudo">Copiar tudo</button></div>`;
+}
+// "Senha: abc123" copia só "abc123"; linha sem dois-pontos copia inteira
+function fisValorLinha(l){ const t = String(l||'').trim(), m = /^([^:]{1,40}?)\s*:\s*(\S.*)$/.exec(t); return m ? { rotulo:m[1].trim(), valor:m[2].trim() } : { rotulo:'', valor:t }; }
+async function fisCopiar(t, msg){
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){ const x = document.createElement('textarea'); x.value = t; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); }
+  toast(msg);
+}
+async function fisSenhaAcao(o, b){
+  if(o==='fechar') return fisFecharSenhas();
+  if(o==='copiar'){ const v = fisValorLinha(fsn.texto.split('\n')[+b.dataset.i]); return fisCopiar(v.valor, v.rotulo ? 'Copiado: '+v.rotulo : 'Linha copiada'); }
+  if(o==='tudo') return fisCopiar(fsn.texto, 'Senhas copiadas');
+  if(o==='editar'){ fsn.editando = true; return fisDesenharSenhas(); }
+  if(o==='cancelar'){ fsn.editando = false; return fisDesenharSenhas(); }
+  if(o==='arquivo') return fsn.el.querySelector('#fsArq').click();
+  if(o==='salvar') return fisSalvarSenhas(fsn.el.querySelector('#fsTxt').value);
+  if(o==='apagar'){
+    if(!await confirmar('Apagar as senhas desta empresa?', `O texto salvo de ${fsn.emp} sai do site. O .txt da rede não muda.`, 'Apagar')) return;
+    try{ await api('senhas?chave='+encodeURIComponent(fsn.chave), { method:'DELETE' }); }catch(e){ return falha(e); }
+    fs.senhas.delete(fsn.chave); toast('Senhas apagadas'); fisFecharSenhas(); fisDesenharTipo();
+  }
+}
+async function fisSalvarSenhas(t, arquivo){
+  t = String(t||'').replace(/\r\n/g,'\n').replace(/\s+$/,'');
+  if(!t.trim()) return toast('Cole o conteúdo do .txt antes de salvar.');
+  try{ const r = await api('senhas', { method:'PUT', body:{ chave:fsn.chave, empresa:fsn.emp, texto:t, arquivo:arquivo || fsn.arquivo || '' } });
+    Object.assign(fsn, { texto:t, arquivo:arquivo || fsn.arquivo, em:r.atualizadoEm, editando:false }); }
+  catch(e){ return falha(e); }
+  fs.senhas.add(fsn.chave); toast('Senhas salvas'); fisDesenharSenhas(); fisDesenharTipo();
+}
+// .txt do Windows às vezes não é UTF-8: se aparecer caractere estranho, lê de novo como Windows-1252
+async function fisLerTxt(f){
+  if(f.size > 200*1024) return toast('Arquivo grande demais para um .txt de senhas.');
+  const ler = enc => new Promise((ok, erro)=>{ const r = new FileReader(); r.onload = ()=>ok(String(r.result)); r.onerror = erro; r.readAsText(f, enc); });
+  let t = await ler('utf-8'); if(t.includes('�')) t = await ler('windows-1252');
+  fsn.rascunho = t.replace(/\r\n/g,'\n'); fsn.arquivo = f.name; fsn.editando = true; fisDesenharSenhas();
+  toast('Arquivo carregado. Confira e clique em Salvar.');
 }
 
 /* =====================================================================
@@ -790,6 +889,7 @@ document.addEventListener('paste', e=>{
 document.addEventListener('mousedown', e=>{
   const aberto = fed.el && !fed.el.hidden;
   if(aberto && fed.el.contains(e.target)) return;
+  if(e.target.closest && e.target.closest('.fisolho')) return; // o olhinho abre as senhas, não seleciona a célula
   const td = e.target.closest && e.target.closest('#fisView .fistab.ed td[data-c]');
   const alvo = td ? { r:+td.parentElement.dataset.r, c:+td.dataset.c } : null;
   // clique fora de uma célula (num botão, por ex.): a tabela só é redesenhada depois do clique, senão o botão some antes
@@ -1078,6 +1178,7 @@ $('fisView').addEventListener('click', e=>{
   if(e.target.closest('[data-refazer]')) return fisDesfazer(true);
   if(e.target.closest('[data-baixar]')) return fisBaixar();
   if(e.target.closest('[data-zero]')) return fisComecarZero();
+  const olho = e.target.closest('.fisolho'); if(olho) return fisAbrirSenhas(+olho.closest('tr').dataset.r);
   const del = e.target.closest('[data-del]'); if(del) return fisRemoverLinha(+del.closest('tr').dataset.r);
   const th = e.target.closest('.fistab th[data-c]'); if(th) return fisAbrirFiltro(th);
 });
