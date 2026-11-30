@@ -1582,3 +1582,48 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 #v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox):not(.ferr-on){display:none!important}
 #v-emp[data-ferr] :is(#tbar,#empty,#report){display:none!important}
 .sbi.on{background:var(--tint-cl);color:var(--tint);font-weight:600}
+
+/* fiscal: edição direto no site */
+.fisacoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.fisacoes .fisinfo{margin-left:auto}
+#fisSalvo.sv{color:#a35400}
+/*escuro*/:where(:root[data-theme="dark"]) #fisSalvo.sv{color:#fcc78f}
+#fisSalvo.err{color:#c4170c;font-weight:600}
+/*escuro*/:where(:root[data-theme="dark"]) #fisSalvo.err{color:#f4857e}
+#fisSalvo.ok{color:#1d7a35}
+/*escuro*/:where(:root[data-theme="dark"]) #fisSalvo.ok{color:#a9e8b9}
+.fisdica{display:block;margin:0 0 8px}
+.fisabas .fisnova{background:transparent;border:1.5px dashed var(--line);color:var(--tint);font-weight:600}
+.fisabas .fisnova:hover{background:var(--tint-cl);border-color:var(--tint)}
+.fistab.ed td[data-c]{cursor:pointer}
+.fistab.ed td[data-c]:hover{background:var(--tint-cl);box-shadow:inset 0 0 0 1px var(--ring)}
+.fistab.ed th[data-c]{cursor:pointer}
+.fistab.ed th[data-c]:hover{color:var(--tint)}
+.fistab td.editando{box-shadow:inset 0 0 0 2px var(--tint)!important;background:var(--tint-cl)}
+.fistab td:empty::after{content:'\00a0'}
+.fistab .fisdel{width:28px;padding:0 4px;text-align:center}
+.fisx{border:0;background:none;color:#a0a0a8;font-size:16px;line-height:1;cursor:pointer;padding:3px 7px;border-radius:7px;opacity:0;transition:opacity .15s}
+.fistab tr:hover .fisx,.fisx:focus{opacity:1}
+.fisx:hover{color:#d70015;background:rgba(255,59,48,.1)}
+/*escuro*/:where(:root[data-theme="dark"]) .fisx:hover{color:#fb7380}
+@media (hover:none){ .fisx{opacity:1} }
+.fised{position:fixed;z-index:60;background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.08);padding:8px;display:flex;flex-direction:column;gap:6px;min-height:0}
+/*escuro*/:where(:root[data-theme="dark"]) .fised{background:#1c1c1c;box-shadow:0 18px 50px rgba(0,0,0,0.44),0 0 0 .5px rgba(0,0,0,0.16)}
+.fised[hidden]{display:none}
+.fised input{font:inherit;font-size:14px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);outline:none;width:100%}
+.fised input:focus{box-shadow:0 0 0 3px var(--ring);border-color:var(--tint)}
+.fisedops{overflow-y:auto;display:flex;flex-direction:column;gap:2px;min-height:0;flex:1 1 auto;max-height:300px}
+.fisedops button{border:0;background:none;text-align:left;font:inherit;font-size:13px;color:var(--ink);padding:6px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.fisedops button:hover,.fisedops button.on{background:var(--tint-cl)}
+.fisedops button.atual{font-weight:600}
+.fisedops button.atual::after{content:' ✓';color:var(--tint)}
+.fisedpe{font-size:11px;color:var(--muted);padding:0 4px 2px}
+@media (hover:none){ .fisedpe{display:none} }
+.fismbox{max-width:520px}
+.fismbox .fld select{width:100%}
+.fislog{list-style:none;max-height:60vh;overflow:auto;margin:0;padding:0}
+.fislog li{padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.fislog li small{color:var(--muted);font-size:11.5px}
+.fislog li span{color:var(--muted);word-break:break-word}
+.fislog li s{color:#c4170c;text-decoration-color:rgba(196,23,12,.5)}
+/*escuro*/:where(:root[data-theme="dark"]) .fislog li s{color:#f4857e}

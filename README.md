@@ -18,7 +18,17 @@ O Fiscal tem três controles, cada um com a sua planilha:
 - **Fechamento fiscal** (`Fechamento Fiscal_V2.xlsx`)
 - **Obrigações acessórias** (`Controle de Declarações - 2025.xlsx`)
 
-Para atualizar, baixe a planilha do SharePoint (**Arquivo → Salvar como → Baixar uma cópia**) e arraste no quadro do controle. Todas as abas visíveis são lidas (as ocultas ficam de fora), e a versão nova vira a atual. As 20 últimas versões ficam no histórico.
+Para começar, importe a planilha uma vez: baixe do SharePoint (**Arquivo → Salvar como → Baixar uma cópia**) e arraste no quadro do controle. Todas as abas visíveis são lidas (as ocultas ficam de fora), e a versão nova vira a atual. As 20 últimas versões ficam no histórico. Também dá para **começar sem planilha** (o site cria a aba do mês com as colunas padrão).
+
+### Editar no site (sem precisar mais da planilha)
+A versão atual é editada direto na tabela, e tudo é salvo na hora:
+- **Clique em qualquer célula** para editar. Nas colunas de situação (STATUS, ou as declarações nas obrigações) aparece a lista de opções coloridas — Enviado, Apurado, Sem Movimento, Ocorrência, "Entregue hoje" etc. — além das que já estão em uso. Nas outras colunas (responsável, tributação…) aparecem os valores já usados, ou é só digitar. **Enter** salva, **Esc** cancela, **Tab** vai para a célula ao lado.
+- **+ Empresa** adiciona uma empresa na aba aberta; o **×** no fim da linha remove.
+- **+ Novo mês** cria a aba do mês seguinte (ex.: `112026` → `122026`) copiando as empresas e colunas. As situações voltam para em branco, menos as permanentes (Dispensada, Sem I.E, Matriz, Simples, Suspensa, Não é nossa, Débito automático).
+- **Colunas e aba**: renomear ou excluir a aba, criar ou apagar colunas. Para renomear uma coluna, clique no título dela.
+- **Alterações** mostra o que foi mudado no site (de → para, com data). **Baixar Excel** gera um .xlsx com todas as abas.
+
+Versões antigas do histórico ficam só para consulta. Se duas pessoas mudarem a mesma linha ao mesmo tempo, o site avisa e recarrega a planilha em vez de sobrescrever. Importar uma planilha nova substitui a versão editada (que continua no histórico).
 
 As planilhas têm uma aba por mês. O painel abre direto no mês mais recente até hoje, e os outros meses ficam na barra de abas e na lateral. As abas "Resumo" (tabelas dinâmicas) e as listas de opções que ficam abaixo ou ao lado da tabela são ignoradas.
 
@@ -96,12 +106,12 @@ api/empresas.js    cadastro de empresas (consultor)
 api/relatorios.js  envios de planilha e histórico (consultor)
 api/contas.js      contas a pagar (consultor)
 api/contratos.js   contratos e parcelas (consultor)
-api/fiscal.js      planilhas do setor fiscal (parcelamentos, fechamento, obrigações)
+api/fiscal.js      planilhas do setor fiscal (parcelamentos, fechamento, obrigações) e edição no site
 api/publico.js     dados do painel e do calendário para o link do cliente (com senha)
 public/index.html  área do consultor      (+ admin.js)
 public/cliente.html painel do cliente     (+ cliente.js)
 public/report.js   leitura da planilha e montagem do painel (gráficos, DRE)
-public/fiscal.js   setor fiscal: leitura das planilhas, tabelas, filtros e situação
+public/fiscal.js   setor fiscal: leitura das planilhas, tabelas, filtros, situação e edição
 public/styles.css  visual
 ```
 

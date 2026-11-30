@@ -1,12 +1,14 @@
 /* Setor fiscal (só o consultor): parcelamentos, fechamento fiscal e obrigações acessórias.
    Cada controle é uma planilha do Excel/SharePoint. Ela é lida aqui no navegador (todas as abas visíveis),
-   vira uma tabela com busca, filtros e destaque de situação, e o servidor guarda as versões enviadas. */
+   vira uma tabela com busca, filtros e destaque de situação, e o servidor guarda as versões enviadas.
+   A versão atual pode ser editada direto aqui (status, responsáveis, qualquer célula, empresas, meses e colunas):
+   assim a planilha só precisa ser importada uma vez. */
 const FIS_TIPOS = {
   parcelamento: { nome:'Parcelamentos', ic:'coin', cor:'#902884', desc:'Parcelamentos em andamento, parcelas pagas e em aberto.' },
   fechamento:   { nome:'Fechamento fiscal', ic:'check', cor:'#566BAF', desc:'Andamento do fechamento fiscal de cada empresa no mês.' },
   obrigacoes:   { nome:'Obrigações acessórias', ic:'doc', cor:'#0F7C86', desc:'Declarações e obrigações acessórias: o que foi entregue e o que falta.' },
 };
-const fs = { tipo:'', resumos:null, dados:{}, verId:{}, aba:{}, q:'', emp:'', resp:'', sv:'', cls:'', ocupado:false };
+const fs = { tipo:'', resumos:null, dados:{}, verId:{}, aba:{}, q:'', emp:'', resp:'', sv:'', cls:'', ocupado:false, salvando:0, erroSalvar:false };
 const fisLimparFiltros = () => { fs.q=''; fs.emp=''; fs.resp=''; fs.sv=''; fs.cls=''; };
 const fisTemFiltro = () => !!(fs.q||fs.emp||fs.resp||fs.sv||fs.cls);
 const FIS_LIM_RENDER = 1500;
@@ -70,6 +72,18 @@ const FIS_PERFIL = {
   },
 };
 const FIS_ROT_PADRAO = { ok:'Em dia / concluídos', pend:'Pendentes', atr:'Atrasados / ocorrências', na:'Não se aplica' };
+// opções que aparecem ao clicar numa célula de situação (além das que já estão em uso na planilha)
+const FIS_OPCOES = {
+  parcelamento: ['Enviado','Salvo','Emitido','Ocorrência','Encerrado'],
+  fechamento:   ['A apurar','Apurado','Conferido','Enviado','Sem Movimento','Ocorrência','Apuração Suspensa','Próxima Apuração','Não é nossa'],
+  obrigacoes:   ['Dispensada','Sem I.E','Matriz','Simples','Ocorrência'],
+};
+// colunas de uma planilha começada do zero no site
+const FIS_COLS_NOVO = {
+  parcelamento: ['Empresa','CNPJ','Responsável','Órgão','Modalidade','Parcela','Valor','Vencimento','Status','Observações'],
+  fechamento:   ['Empresa','CNPJ','Responsável','Tributação','Status','Observações'],
+  obrigacoes:   ['Empresa','CNPJ','Responsável','Tributação','DCTFWeb','EFD-Reinf','EFD Contribuições','SPED Fiscal','DeSTDA','Observações'],
+};
 
 /* ---------- mês de cada aba ("112026", "09.2025", "NOVEMBRO 2026") ---------- */
 const FIS_MESES = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -169,7 +183,7 @@ function fisLerPlanilha(wb){
 }
 
 /* ---------- análise de uma aba ---------- */
-const fisAnalises = new WeakMap();
+let fisAnalises = new WeakMap();
 function fisAnalisar(a, tipo){
   if(fisAnalises.has(a)) return fisAnalises.get(a);
   const n = a.cab.length, nh = a.cab.map(h=>norm(h).trim());
@@ -275,7 +289,7 @@ function fisDesenharHome(){
         <div class="t"><div class="av" style="--c:${T.cor}">${ICON[T.ic]}</div><div style="min-width:0"><h2>${esc(T.nome)}</h2><div class="meta">${x ? (r.aba ? 'Aba '+esc(r.aba)+' · ' : '')+esc(x.arquivo) : esc(T.desc)}</div></div></div>
         ${x ? `<div class="mk fismk"><div><span>${esc(R.ok)}</span><b class="ok">${r.ok||0}</b></div><div><span>${esc(R.pend)}</span><b class="pend">${r.pend||0}</b></div><div><span>${esc(R.atr)}</span><b class="atr">${r.atr||0}</b></div></div>${fisBarra(r)}`
             : `<div class="nodata">Nenhuma planilha enviada ainda</div>`}
-        <div class="ft"><span>${x ? 'Atualizado em '+esc(dataBR(x.enviadoEm)) : 'Clique para enviar a planilha'}</span><span class="go">Abrir →</span></div></a>`; }).join('')}</div>`;
+        <div class="ft"><span>${x ? 'Atualizado em '+esc(dataBR(x.editadoEm || x.enviadoEm)) : 'Clique para começar'}</span><span class="go">Abrir →</span></div></a>`; }).join('')}</div>`;
 }
 
 /* ---------- tela de um controle ---------- */
@@ -284,14 +298,17 @@ function fisAbaAtual(v){
   let ai = abas.findIndex(a=>a.nome===fs.aba[fs.tipo]); if(ai<0) ai = fisAbaPadrao(abas);
   fs.aba[fs.tipo] = abas[ai].nome; return ai;
 }
+// só a versão mais recente pode ser editada (as antigas ficam como estavam, para consulta)
+function fisPodeEditar(){ const D=fs.dados[fs.tipo], v=fisVersao(); return !!(D && v && D.historico[0] && v.id===D.historico[0].id); }
 function fisDesenharTipo(){
   const D = fs.dados[fs.tipo]; if(!D) return;
+  fisFecharEditor(false);
   const ul = $('fisHist'); ul.innerHTML = '';
-  if(!D.historico.length) ul.innerHTML = '<li class="none">Nenhum envio ainda. A primeira planilha aparece aqui.</li>';
+  if(!D.historico.length) ul.innerHTML = '<li class="none">Nenhuma versão ainda. A primeira aparece aqui.</li>';
   D.historico.forEach((h,i)=>{
     const li=document.createElement('li'); li.className = h.id===fs.verId[fs.tipo] ? 'on' : '';
     const r = h.resumo||{};
-    li.innerHTML = `<div class="n"><b></b><small>${esc(dataBR(h.enviadoEm))} · ${r.abas||0} aba(s)</small></div>${i===0?'<span class="tag">atual</span>':''}<button class="x" title="Apagar versão">×</button>`;
+    li.innerHTML = `<div class="n"><b></b><small>${esc(dataBR(h.enviadoEm))} · ${r.abas||0} aba(s)${h.editadoEm?' · editada '+esc(dataBR(h.editadoEm)):''}</small></div>${i===0?'<span class="tag">atual</span>':''}<button class="x" title="Apagar versão">×</button>`;
     li.querySelector('b').textContent = h.arquivo || 'planilha';
     li.onclick = async ev => { if(ev.target.closest('.x')) return; fs.verId[fs.tipo]=h.id; fs.aba[fs.tipo]=null;
       try{ await fisGarantirVersao(fs.tipo); }catch(e){ return falha(e); } fisDesenharTipo(); };
@@ -299,10 +316,10 @@ function fisDesenharTipo(){
     ul.append(li);
   });
   const v = fisVersao();
-  if(!v){ fisAbasLateral(); $('fisView').innerHTML = `<div class="empty"><b>Nenhuma planilha de ${esc(FIS_TIPOS[fs.tipo].nome.toLowerCase())} ainda</b>Baixe a planilha do SharePoint (Arquivo → Salvar como → Baixar uma cópia) e arraste no quadro acima.</div>`; return; }
+  if(!v){ fisAbasLateral(); $('fisView').innerHTML = `<div class="empty"><b>Nenhuma planilha de ${esc(FIS_TIPOS[fs.tipo].nome.toLowerCase())} ainda</b>Importe a planilha atual uma vez (no SharePoint: Arquivo → Salvar como → Baixar uma cópia) e arraste no quadro acima. Depois disso, tudo é editado aqui no site.<div style="margin-top:14px"><button type="button" class="btn" data-zero>Começar sem planilha</button></div></div>`; return; }
   const abas = v.dados.abas, ai = fisAbaAtual(v);
   fisAbasLateral();
-  const a = abas[ai], X = fisAnalisar(a, fs.tipo), R = X.rot;
+  const a = abas[ai], X = fisAnalisar(a, fs.tipo), R = X.rot, ed = fisPodeEditar();
   const antiga = D.historico[0] && v.id!==D.historico[0].id;
   const sv = X.status.length===1 ? X.status[0] : -1;
   // filtros
@@ -328,13 +345,16 @@ function fisDesenharTipo(){
   const celula = (l, r, i) => {
     const v = l[i]||'', j = X.status.indexOf(i);
     if(j>=0 && X.valida[r]){ const c = X.cel[r][j]; if(c){ const txt = v ? (X.P && fs.tipo==='obrigacoes' && c==='ok' && fisData(v) ? '✓ '+v : v) : X.vazio(l);
-        return `<td><span class="fisst ${c}${v?'':' vazio'}">${esc(txt)}</span></td>`; } }
-    return `<td class="${X.money.includes(i)||(v && !isNaN(fisNum(v)) && v.length<12)?'num':''}${i===X.emp?' emp':''}" title="${v.length>40?esc(v):''}">${esc(v)}</td>`;
+        return `<td data-c="${i}"><span class="fisst ${c}${v?'':' vazio'}">${esc(txt)}</span></td>`; } }
+    return `<td data-c="${i}" class="${X.money.includes(i)||(v && !isNaN(fisNum(v)) && v.length<12)?'num':''}${i===X.emp?' emp':''}" title="${v.length>40?esc(v):''}">${esc(v)}</td>`;
   };
+  // a tabela é redesenhada a cada alteração: guarda a rolagem para não pular de lugar
+  const scAnt = $('fisView').querySelector('.fisscroll'), rol = scAnt ? [scAnt.scrollTop, scAnt.scrollLeft] : null;
+  const bt = (attr, txt, tit) => `<button type="button" class="btn sm" ${attr} title="${esc(tit)}">${txt}</button>`;
   $('fisView').innerHTML = `
-    ${antiga ? `<div class="fisaviso">Você está vendo uma versão antiga (${esc(dataBR(v.enviadoEm))}). <a href="#" data-atual>Voltar para a atual</a></div>` : ''}
-    ${abas.length>1 ? `<div class="fisabas" role="tablist">${abas.map((x,i)=>{ const at=fisAnalisar(x, fs.tipo).cont.atr;
-        return `<button type="button" data-aba="${i}" class="${i===ai?'on':''}">${esc(x.nome)}${at?`<em>${at}</em>`:''}</button>`; }).join('')}</div>` : ''}
+    ${antiga ? `<div class="fisaviso">Você está vendo uma versão antiga (${esc(dataBR(v.enviadoEm))}), só para consulta. <a href="#" data-atual>Voltar para a atual</a> para editar.</div>` : ''}
+    ${abas.length>1 || ed ? `<div class="fisabas" role="tablist">${abas.map((x,i)=>{ const at=fisAnalisar(x, fs.tipo).cont.atr;
+        return `<button type="button" data-aba="${i}" class="${i===ai?'on':''}">${esc(x.nome)}${at?`<em>${at}</em>`:''}</button>`; }).join('')}${ed ? '<button type="button" class="fisnova" data-novomes title="Cria a aba do mês seguinte copiando as empresas">+ Novo mês</button>' : ''}</div>` : ''}
     <div class="fiscard">
       ${a.titulo.length ? `<div class="fistit">${a.titulo.map(t=>`<div>${esc(t)}</div>`).join('')}</div>` : ''}
       <div class="fiskpis">
@@ -348,15 +368,22 @@ function fisDesenharTipo(){
         ${sel('fisResp', X.resp>=0 ? a.cab[X.resp] : '', resps, fs.resp)}
         ${sel('fisSv', sv>=0 ? a.cab[sv] : '', svVals, fs.sv, X.valores)}
         ${fisTemFiltro() ? '<button type="button" class="btn sm" id="fisLimpar">Limpar filtros</button>' : ''}
-        <span class="fisinfo">${esc(v.arquivo)} · ${esc(dataBR(v.enviadoEm))}</span>
       </div>
-      ${filtradas.length ? `<div class="fisscroll"><table class="fistab"><thead><tr>${a.cab.map((h,i)=>`<th class="${X.money.includes(i)?'num':''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+      <div class="fisacoes">
+        ${ed ? bt('data-novalin', '+ Empresa', 'Adiciona uma empresa nesta aba') + bt('data-edaba', 'Colunas e aba', 'Renomear ou excluir a aba, criar ou apagar colunas') : ''}
+        ${bt('data-log', 'Alterações', 'O que foi mudado aqui no site, por data')}
+        ${bt('data-baixar', 'Baixar Excel', 'Baixa todas as abas numa planilha .xlsx')}
+        <span class="fisinfo"><span id="fisSalvo">${fisTextoSalvo()}</span>${esc(v.arquivo)} · ${esc(dataBR(v.editadoEm || v.enviadoEm))}</span>
+      </div>
+      ${ed ? '<small class="hint fisdica">Clique em qualquer célula para editar. Nas colunas de situação aparece a lista de opções; Enter salva, Esc cancela, Tab vai para a próxima.</small>' : ''}
+      ${filtradas.length ? `<div class="fisscroll"><table class="fistab${ed?' ed':''}"><thead><tr>${a.cab.map((h,i)=>`<th data-c="${i}" class="${X.money.includes(i)?'num':''}"${ed?' title="Clique para renomear a coluna"':''}>${esc(h)}</th>`).join('')}${ed?'<th class="fisdel"></th>':''}</tr></thead><tbody>${
         filtradas.slice(0, FIS_LIM_RENDER).map(r=>{ const l=a.linhas[r];
-          return `<tr class="${X.cls[r]?'r-'+X.cls[r]:''}${X.valida[r]?'':' extra'}">${a.cab.map((_,i)=>celula(l, r, i)).join('')}</tr>`; }).join('')
+          return `<tr data-r="${r}" class="${X.cls[r]?'r-'+X.cls[r]:''}${X.valida[r]?'':' extra'}">${a.cab.map((_,i)=>celula(l, r, i)).join('')}${ed?'<td class="fisdel"><button type="button" class="fisx" data-del title="Remover esta empresa da aba">×</button></td>':''}</tr>`; }).join('')
       }</tbody></table></div>${filtradas.length>FIS_LIM_RENDER?`<small class="hint">Mostrando ${FIS_LIM_RENDER} de ${filtradas.length.toLocaleString('pt-BR')} linhas. Use a busca ou os filtros para achar o resto.</small>`:''}`
-      : '<div class="nodata">Nenhuma linha com esses filtros.</div>'}
+      : `<div class="nodata">${a.linhas.length ? 'Nenhuma linha com esses filtros.' : 'Esta aba ainda não tem empresas.'+(ed?' Use “+ Empresa” para adicionar.':'')}</div>`}
       ${temStatus ? `<small class="hint">${X.matriz ? 'Os números contam cada declaração; clicar num número mostra as empresas que têm pelo menos uma nessa situação. ' : ''}${fisLegenda(fs.tipo, X)}</small>` : ''}
     </div>`;
+  const sc = $('fisView').querySelector('.fisscroll'); if(sc && rol){ sc.scrollTop = rol[0]; sc.scrollLeft = rol[1]; }
   // a barra de meses mostra o mês aberto
   const barra = $('fisView').querySelector('.fisabas'), on = barra && barra.querySelector('.on');
   if(on) barra.scrollLeft = on.offsetLeft - barra.clientWidth/2 + on.offsetWidth/2;
@@ -378,6 +405,320 @@ function fisAbasLateral(){
     b.innerHTML = `${ICON.table}<span>${esc(a.nome)}</span>${at?`<em class="alerta">${at}</em>`:''}`; box.append(b); });
 }
 
+/* =====================================================================
+   EDIÇÃO NO SITE
+   Cada alteração é aplicada aqui na hora (a tela não espera o servidor) e vai numa fila para o servidor,
+   que confere se a linha ainda é a mesma antes de gravar. Se alguém mudou a mesma planilha em outro
+   lugar, o servidor recusa e a planilha é recarregada.
+   ===================================================================== */
+const fisHoje = () => { const [y,m,d] = hojeISO().split('-'); return d+'/'+m+'/'+y; };
+let fisFila = Promise.resolve(), fisGer = 0, fisResT = null;
+function fisTextoSalvo(){ return fs.salvando ? 'Salvando… · ' : fs.erroSalvar ? 'Não salvou · ' : fs.editou ? 'Tudo salvo · ' : ''; }
+function fisAtualizarSalvo(){ const el=$('fisSalvo'); if(el){ el.textContent = fisTextoSalvo(); el.className = fs.salvando ? 'sv' : fs.erroSalvar ? 'err' : 'ok'; } }
+window.addEventListener('beforeunload', e=>{ if(fs.salvando){ e.preventDefault(); e.returnValue=''; } });
+
+// mesmas regras do servidor (api/fiscal.js), para a tela mudar sem esperar a resposta
+function fisAplicar(d, o){
+  const aba = n => { const a = d.abas.find(x=>x.nome===n); if(!a) throw new Error(`A aba "${n}" não existe mais.`); return a; };
+  const a = o.t==='aba+' ? null : aba(o.a);
+  if(o.t==='cel'){ const l=a.linhas[o.r]; while(l.length<a.cab.length) l.push(''); l[o.c]=o.para; }
+  else if(o.t==='lin+') a.linhas.splice(o.pos==null ? a.linhas.length : o.pos, 0, o.linha.slice());
+  else if(o.t==='lin-') a.linhas.splice(o.r, 1);
+  else if(o.t==='cab') a.cab[o.c]=o.para;
+  else if(o.t==='col+'){ const p=o.pos==null ? a.cab.length : o.pos; a.cab.splice(p,0,o.nome); a.linhas.forEach(l=>{ while(l.length<p) l.push(''); l.splice(p,0,''); }); }
+  else if(o.t==='col-'){ a.cab.splice(o.c,1); a.linhas.forEach(l=>l.splice(o.c,1)); }
+  else if(o.t==='aba+'){ if(d.abas.some(x=>x.nome===o.a)) throw new Error(`Já existe uma aba chamada "${o.a}".`); if(d.abas.length>=40) throw new Error('Limite de 40 abas. Exclua uma aba antiga antes de criar outra.');
+    d.abas.push({ nome:o.a, titulo:o.titulo.slice(), cab:o.cab.slice(), linhas:o.linhas.map(l=>l.slice()) }); }
+  else if(o.t==='aba~'){ if(o.para!==a.nome && d.abas.some(x=>x.nome===o.para)) throw new Error(`Já existe uma aba chamada "${o.para}".`); a.nome=o.para; }
+  else if(o.t==='aba-'){ if(d.abas.length<2) throw new Error('A planilha precisa ter pelo menos uma aba.'); d.abas.splice(d.abas.indexOf(a),1); }
+}
+function fisMudar(ops, depois){
+  const tipo = fs.tipo, v = fisVersao(), D = fs.dados[tipo];
+  if(!v || !fisPodeEditar()) return toast('Só a versão atual pode ser editada.');
+  try{ ops.forEach(o=>fisAplicar(v.dados, o)); }catch(e){ return toast(e.message); }
+  fisAnalises = new WeakMap();
+  const resumo = fisResumo(v.dados, tipo); v.resumo = resumo; if(D.historico[0]) D.historico[0].resumo = resumo;
+  if(depois) depois();
+  fs.salvando++; fs.erroSalvar = false; fs.editou = true;
+  if(fs.adiar) fs.desenharPend = true; else fisDesenharTipo();
+  const ger = fisGer;
+  fisFila = fisFila.then(async ()=>{
+    if(ger===fisGer) try{
+      const r = await api('fiscal', { method:'PATCH', body:{ id:v.id, ops, resumo } });
+      v.editadoEm = r.editadoEm; if(D.historico[0] && D.historico[0].id===r.id) D.historico[0].editadoEm = r.editadoEm;
+      if(fs.resumos && fs.resumos[tipo] && fs.resumos[tipo].id===r.id) fs.resumos[tipo] = r;
+      clearTimeout(fisResT); fisResT = setTimeout(()=>fisCarregarResumos(), 1200);
+    }catch(e){
+      // a cópia daqui ficou diferente da do servidor: descarta o que estava na fila e busca de novo
+      fisGer++; fs.erroSalvar = true; falha(e);
+      if(!e.silent){ D.versoes.delete(v.id); await fisCarregarTipo(tipo); }
+    }
+    fs.salvando--; fisAtualizarSalvo();
+  });
+  return fisFila;
+}
+const fisAbaObj = () => { const v=fisVersao(); return v ? v.dados.abas[fisAbaAtual(v)] : null; };
+const fisNomeEmp = (a, X, r) => X.emp>=0 ? (a.linhas[r][X.emp]||'') : '';
+
+/* ---------- editor de célula (lista de opções + texto livre) ---------- */
+const fed = { el:null, inp:null, lista:null, r:-1, c:-1, aba:'', orig:'', ops:[], vis:[], sel:-1, td:null };
+function fisEdEl(){
+  if(fed.el) return fed.el;
+  const d = document.createElement('div'); d.className='fised'; d.hidden=true;
+  d.innerHTML = '<input type="text" autocomplete="off" spellcheck="false" maxlength="2000"><div class="fisedops" role="listbox"></div><div class="fisedpe">Enter salva · Esc cancela · Tab vai para a próxima</div>';
+  document.body.append(d);
+  fed.el = d; fed.inp = d.querySelector('input'); fed.lista = d.querySelector('.fisedops');
+  fed.inp.addEventListener('input', ()=>{ fed.sel=-1; fisEdListar(); });
+  fed.inp.addEventListener('keydown', fisEdTecla);
+  fed.lista.addEventListener('mousedown', e=>{ const b=e.target.closest('[data-i]'); if(!b) return; e.preventDefault(); fisEdSalvar(fed.vis[+b.dataset.i].v); });
+  return d;
+}
+function fisEdOpcoes(a, X, r, c){
+  const l = a.linhas[r], st = X.status.includes(c), out = [], vistos = new Set();
+  const add = (v, rot) => { const k = norm(v).trim(); if(vistos.has(k)) return; vistos.add(k);
+    const lv = l.slice(); lv[c] = v; out.push({ v, rot: rot || v, cls: st ? (X.P ? X.P.classe(v, lv) : fisClasse(v)) : '' }); };
+  if(st){
+    if(fs.tipo==='obrigacoes' && X.P){ const h=fisHoje(); add(h, 'Entregue hoje · '+h); }
+    if(X.P) (FIS_OPCOES[fs.tipo]||[]).forEach(v=>add(v));
+    const cont = new Map(); a.linhas.forEach(x=>X.status.forEach(i=>{ const v=x[i]; if(v && !fisData(v) && v.length<=40) cont.set(v, (cont.get(v)||0)+1); }));
+    [...cont.keys()].sort((x,y)=>cont.get(y)-cont.get(x)).slice(0,40).forEach(v=>add(v));
+    const lv = l.slice(); lv[c] = ''; add('', 'Em branco'+(X.vazio(lv) ? ' ('+X.vazio(lv)+')' : ''));
+  } else {
+    // sugestões só nas colunas que repetem valores (responsável, regime, órgão…), não em CNPJ ou observação
+    const cont = new Map(); a.linhas.forEach(x=>{ if(x[c] && x[c].length<=60) cont.set(x[c], (cont.get(x[c])||0)+1); });
+    if([...cont.values()].some(n=>n>1)) [...cont.keys()].sort((x,y)=>x.localeCompare(y,'pt-BR')).slice(0,300).forEach(v=>add(v));
+  }
+  return out;
+}
+function fisEdListar(){
+  const t = fed.inp.value, q = t===fed.orig ? '' : norm(t).trim();
+  fed.vis = (q ? fed.ops.filter(o=>norm(o.rot).includes(q)) : fed.ops).slice(0, 80);
+  fed.lista.hidden = !fed.vis.length;
+  fed.lista.innerHTML = fed.vis.map((o,i)=>`<button type="button" data-i="${i}" class="${i===fed.sel?'on':''}${o.v===fed.orig?' atual':''}">${o.cls ? `<span class="fisst ${o.cls}${o.v?'':' vazio'}">${esc(o.rot)}</span>` : esc(o.rot)}</button>`).join('');
+  const on = fed.lista.querySelector('.on'); if(on) on.scrollIntoView({ block:'nearest' });
+}
+function fisEdPosicionar(){
+  if(!fed.el || fed.el.hidden || !fed.td || !fed.td.isConnected) return;
+  const rc = fed.td.getBoundingClientRect(), W = innerWidth, H = innerHeight, w = Math.min(Math.max(rc.width, 280), W-16);
+  const el = fed.el; el.style.width = w+'px'; el.style.left = Math.max(8, Math.min(rc.left, W-w-8))+'px';
+  const abaixo = H - rc.bottom;
+  if(abaixo < 240 && rc.top > abaixo){ el.style.top=''; el.style.bottom = (H-rc.top+4)+'px'; el.style.maxHeight = Math.max(140, rc.top-12)+'px'; }
+  else { el.style.bottom=''; el.style.top = (rc.bottom+4)+'px'; el.style.maxHeight = Math.max(140, abaixo-12)+'px'; }
+}
+function fisAbrirEditor(r, c){
+  const a = fisAbaObj(); if(!a || !fisPodeEditar()) return;
+  const td = $('fisView').querySelector(`.fistab tr[data-r="${r}"] td[data-c="${c}"]`), l = a.linhas[r];
+  if(!td || !l) return;
+  const X = fisAnalisar(a, fs.tipo);
+  fisEdEl();
+  Object.assign(fed, { r, c, aba:a.nome, orig:l[c]||'', td, ops:fisEdOpcoes(a, X, r, c), sel:-1 });
+  fed.inp.value = fed.orig;
+  const emp = fisNomeEmp(a, X, r);
+  fed.inp.placeholder = a.cab[c] + (emp && c!==X.emp ? ' · '+emp : '');
+  fisEdListar();
+  fed.el.hidden = false; td.classList.add('editando');
+  fisEdPosicionar();
+  fed.inp.focus(); fed.inp.select();
+}
+function fisFecharEditor(salvar){
+  if(!fed.el || fed.el.hidden) return;
+  if(salvar) return fisEdSalvar(fed.inp.value);
+  fed.el.hidden = true; if(fed.td) fed.td.classList.remove('editando'); fed.td = null;
+}
+function fisEdSalvar(val){
+  const { r, c, aba, orig } = fed; fisFecharEditor(false);
+  val = String(val).replace(/\s+/g,' ').trim();
+  if(val === orig) return;
+  const v = fisVersao(), a = v && v.dados.abas.find(x=>x.nome===aba); if(!a || !a.linhas[r]) return;
+  const X = fisAnalisar(a, fs.tipo), emp = fisNomeEmp(a, X, r);
+  fisMudar([{ t:'cel', a:aba, r, c, antes:a.linhas[r].slice(), para:val, rot:(emp && c!==X.emp ? emp+' · ' : '')+a.cab[c] }]);
+}
+function fisEdTecla(e){
+  if(e.key==='ArrowDown' || e.key==='ArrowUp'){ e.preventDefault(); if(!fed.vis.length) return;
+    fed.sel = e.key==='ArrowDown' ? Math.min(fed.vis.length-1, fed.sel+1) : Math.max(-1, fed.sel-1); fisEdListar(); }
+  else if(e.key==='Enter'){ e.preventDefault(); fisEdSalvar(fed.sel>=0 ? fed.vis[fed.sel].v : fed.inp.value); }
+  else if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); fisFecharEditor(false); }
+  else if(e.key==='Tab'){ e.preventDefault(); const { r, c } = fed, a = fisAbaObj(), n = a ? a.cab.length : 0;
+    fisEdSalvar(fed.sel>=0 ? fed.vis[fed.sel].v : fed.inp.value);
+    const prox = e.shiftKey ? c-1 : c+1; if(prox>=0 && prox<n) fisAbrirEditor(r, prox); }
+}
+// abre no mousedown (e não no click) porque salvar a célula anterior redesenha a tabela
+document.addEventListener('mousedown', e=>{
+  const aberto = fed.el && !fed.el.hidden;
+  if(aberto && fed.el.contains(e.target)) return;
+  const td = e.target.closest && e.target.closest('#fisView .fistab.ed td[data-c]');
+  const alvo = td ? { r:+td.parentElement.dataset.r, c:+td.dataset.c } : null;
+  // clique fora de uma célula (num botão, por ex.): a tabela só é redesenhada depois do clique, senão o botão some antes
+  if(aberto){ fs.adiar = !alvo; fisFecharEditor(true); }
+  if(alvo && e.button===0){ e.preventDefault(); fisAbrirEditor(alvo.r, alvo.c); }
+}, true);
+document.addEventListener('mouseup', ()=>{ if(!fs.adiar) return; fs.adiar = false;
+  setTimeout(()=>{ if(fs.desenharPend){ fs.desenharPend = false; if(fs.dados[fs.tipo]) fisDesenharTipo(); } }, 0); });
+document.addEventListener('scroll', e=>{ if(fed.el && !fed.el.contains(e.target)) fisEdPosicionar(); }, true);
+window.addEventListener('resize', ()=>fisEdPosicionar());
+
+/* ---------- janela genérica do fiscal ---------- */
+function fisModal(titulo, sub, html, ok='Salvar', nao='Cancelar'){
+  return new Promise(res=>{
+    $('fisMT').textContent = titulo; $('fisMS').textContent = sub || ''; $('fisMS').hidden = !sub;
+    $('fisMC').innerHTML = html; $('fisMOk').textContent = ok; $('fisMOk').hidden = !ok; $('fisMNo').textContent = nao;
+    $('mFis').hidden = false;
+    const f = $('fFis');
+    const tecla = e => { if(e.key==='Escape' && $('mConf').hidden) fim(false); };
+    const fim = v => { $('mFis').hidden = true; f.onsubmit = null; $('fisMNo').onclick = null; $('fisMC').onclick = null; document.removeEventListener('keydown', tecla); res(v); };
+    f.onsubmit = e => { e.preventDefault(); fim(true); };
+    $('fisMNo').onclick = () => fim(false);
+    $('fisMC').onclick = e => { const b = e.target.closest('[data-acao]'); if(b){ e.preventDefault(); fim(b.dataset.acao); } };
+    document.addEventListener('keydown', tecla);
+    setTimeout(()=>{ const i = $('fisMC').querySelector('input:not([type=checkbox]),select'); if(i){ i.focus(); if(i.select) i.select(); } }, 50);
+  });
+}
+const fisVal = sel => { const el = $('fisMC').querySelector(sel); return el ? (el.type==='checkbox' ? el.checked : String(el.value).replace(/\s+/g,' ').trim()) : ''; };
+
+/* ---------- empresas ---------- */
+async function fisNovaLinha(){
+  const a = fisAbaObj(); if(!a) return;
+  const X = fisAnalisar(a, fs.tipo);
+  let cols = a.cab.map((_,i)=>i).filter(i=>!X.status.includes(i));
+  if(X.emp>=0) cols = [X.emp, ...cols.filter(i=>i!==X.emp)];
+  cols = cols.slice(0, 14);
+  const html = cols.map(i=>{ const vs = [...new Set(a.linhas.map(l=>l[i]).filter(v=>v && v.length<=60))];
+      const rep = vs.length < a.linhas.filter(l=>l[i]).length;
+      return `<label class="fld"><span>${esc(a.cab[i])}${i===X.emp?' *':''}</span><input data-c="${i}" maxlength="300"${rep?` list="fisDl${i}"`:''}>${rep?`<datalist id="fisDl${i}">${vs.sort((x,y)=>x.localeCompare(y,'pt-BR')).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`:''}</label>`; }).join('');
+  if(!await fisModal('Nova empresa', `Entra no fim da aba ${a.nome}. As colunas de situação começam em branco e você muda direto na tabela.`, html, 'Adicionar')) return;
+  const linha = a.cab.map((_,i)=>fisVal(`[data-c="${i}"]`) || '');
+  const nome = X.emp>=0 ? linha[X.emp] : linha.find(Boolean);
+  if(!nome) return toast('Preencha o nome da empresa.');
+  fisMudar([{ t:'lin+', a:a.nome, linha, rot:'Empresa adicionada · '+nome }], ()=>{ if(fisTemFiltro()) fisLimparFiltros(); });
+  toast(nome+' adicionada em '+a.nome);
+  // leva até a linha nova
+  setTimeout(()=>{ const tr = $('fisView').querySelector(`.fistab tr[data-r="${a.linhas.length-1}"]`); if(tr) tr.scrollIntoView({ block:'center', behavior:'smooth' }); }, 60);
+}
+async function fisRemoverLinha(r){
+  const a = fisAbaObj(); if(!a || !a.linhas[r]) return;
+  const X = fisAnalisar(a, fs.tipo), nome = fisNomeEmp(a, X, r) || a.linhas[r].filter(Boolean).slice(0,2).join(' · ');
+  if(!await confirmar('Remover empresa desta aba?', `${nome} sai da aba ${a.nome}. As outras abas (meses) não mudam.`, 'Remover')) return;
+  fisMudar([{ t:'lin-', a:a.nome, r, antes:a.linhas[r].slice(), rot:'Empresa removida · '+nome }]);
+}
+
+/* ---------- novo mês ---------- */
+const FIS_MES_RX = ['janeiro','fevereiro','mar[cç]o','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+// troca o mês de um texto ("OUTUBRO 2026" → "NOVEMBRO 2026", "102026" → "112026", "10.2026" → "11.2026")
+function fisTrocarMes(txt, de, para){
+  const [y0,m0] = de.split('-').map(Number), [y1,m1] = para.split('-').map(Number);
+  let t = String(txt), mudou = false;
+  const rx = new RegExp(FIS_MES_RX[m0-1], 'i');
+  if(rx.test(t)){
+    t = t.replace(rx, w=>{ const n = MESES_LONGO[m1-1]; return w===w.toUpperCase() ? n.toUpperCase() : w[0]===w[0].toUpperCase() ? n[0].toUpperCase()+n.slice(1) : n; });
+    if(y0!==y1) t = t.replace(new RegExp('\\b'+y0+'\\b'), String(y1));
+    mudou = true;
+  } else {
+    t = t.replace(new RegExp('(^|\\D)(0?'+m0+')([.\\-/ ]?)'+y0+'(?=\\D|$)'), (_, a, m, s)=>{ mudou = true; return a + String(m1).padStart(m.length,'0') + s + y1; });
+  }
+  return mudou ? t : null;
+}
+// valores que continuam no mês seguinte (o resto da coluna de situação volta para em branco)
+const FIS_FIXO = /dispens|desobrig|sem i\.? ?e|i\.? ?e\.? baixad|baixad|matriz|simples|^n\/?a$|nao se aplica|isent|inativ|suspens|nao e nossa|encerrad|cancelad|debito automatic/;
+async function fisNovoMes(){
+  const v = fisVersao(); if(!v) return;
+  const abas = v.dados.abas;
+  if(abas.length>=40) return toast('Limite de 40 abas. Exclua uma aba antiga (em “Colunas e aba”) antes de criar outra.');
+  // a base é a aba do mês mais recente (ou a aberta, se nenhuma tiver mês no nome)
+  let base = abas[fisAbaAtual(v)], bm = fisMesDaAba(base.nome);
+  abas.forEach(a=>{ const m = fisMesDaAba(a.nome); if(m && (!bm || m>bm)){ bm=m; base=a; } });
+  const prox = bm ? mesMais(bm, 1) : null;
+  const sug = prox ? (fisTrocarMes(base.nome, bm, prox) || nomeMes(prox)) : '';
+  const html = `<label class="fld"><span>Nome da aba *</span><input id="fisNmNome" maxlength="60" value="${esc(sug)}" required></label>
+    <label class="fld"><span>Copiar as empresas da aba</span><select id="fisNmBase">${abas.map(a=>`<option${a===base?' selected':''}>${esc(a.nome)}</option>`).join('')}</select></label>
+    <label class="chk"><input type="checkbox" id="fisNmLimpa" checked><span>Começar as situações em branco<small>Enviado, apurado, datas de entrega etc. voltam para em branco. Dispensada, Sem I.E, Matriz, Simples, Suspensa, Não é nossa e Débito automático continuam.</small></span></label>
+    <label class="chk"><input type="checkbox" id="fisNmObs"><span>Apagar também as observações<small>Colunas cujo título começa com “Observ”.</small></span></label>`;
+  if(!await fisModal('Novo mês', 'Cria uma aba nova com as mesmas empresas e colunas, pronta para o mês seguinte.', html, 'Criar aba')) return;
+  const nome = fisVal('#fisNmNome'), src = abas.find(a=>a.nome===fisVal('#fisNmBase')) || base;
+  if(!nome) return toast('Dê um nome para a aba.');
+  if(abas.some(a=>a.nome===nome)) return toast(`Já existe uma aba chamada "${nome}".`);
+  const X = fisAnalisar(src, fs.tipo), limpa = fisVal('#fisNmLimpa'), obs = fisVal('#fisNmObs');
+  const obsCols = src.cab.map((h,i)=>/^observ/.test(norm(h).trim()) ? i : -1).filter(i=>i>=0);
+  const linhas = src.linhas.filter((_,i)=>X.valida[i]).map(l=>{ const n = src.cab.map((_,i)=>l[i]||'');
+    if(limpa) X.status.forEach(i=>{ if(n[i] && !FIS_FIXO.test(norm(n[i]).trim())) n[i]=''; });
+    if(obs) obsCols.forEach(i=>{ n[i]=''; });
+    return n; });
+  const sm = fisMesDaAba(src.nome), nm = fisMesDaAba(nome);
+  const titulo = src.titulo.map(t=> sm && nm ? (fisTrocarMes(t, sm, nm) || t) : t);
+  fisMudar([{ t:'aba+', a:nome, titulo, cab:src.cab.slice(), linhas, rot:'Aba criada a partir de '+src.nome }], ()=>{ fs.aba[fs.tipo] = nome; fisLimparFiltros(); });
+  toast(`Aba ${nome} criada com ${linhas.length} empresa(s)`);
+}
+
+/* ---------- colunas e aba ---------- */
+async function fisEditarAba(){
+  const v = fisVersao(), a = fisAbaObj(); if(!a) return;
+  const obs = a.cab.findIndex(h=>/^observ/.test(norm(h).trim()));
+  const posPadrao = obs>=0 ? obs : a.cab.length;
+  const html = `<label class="fld"><span>Nome da aba</span><input id="fisEaNome" maxlength="60" value="${esc(a.nome)}"></label>
+    <label class="fld"><span>Nova coluna (opcional)</span><input id="fisEaCol" maxlength="120" placeholder="Ex.: uma declaração nova, Responsável, Data de envio"></label>
+    <label class="fld"><span>Posição da nova coluna</span><select id="fisEaPos">${a.cab.map((h,i)=>`<option value="${i}"${i===posPadrao?' selected':''}>Antes de ${esc(h)}</option>`).join('')}<option value="${a.cab.length}"${posPadrao===a.cab.length?' selected':''}>No fim</option></select></label>
+    <label class="fld"><span>Apagar uma coluna (opcional)</span><select id="fisEaDel"><option value="">Nenhuma</option>${a.cab.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('')}</select></label>
+    <div style="margin-top:6px"><button type="button" class="btn danger sm" data-acao="excluir"${v.dados.abas.length<2?' disabled title="A planilha precisa ter pelo menos uma aba"':''}>Excluir a aba ${esc(a.nome)}</button></div>
+    <small class="hint">Para renomear uma coluna, clique no título dela na tabela. As mudanças valem só para esta aba.</small>`;
+  const r = await fisModal('Colunas e aba', `Aba ${a.nome}`, html, 'Salvar');
+  if(r==='excluir'){
+    if(!await confirmar(`Excluir a aba ${a.nome}?`, `As ${a.linhas.length} linha(s) dela saem da planilha. As versões importadas antes continuam no histórico.`, 'Excluir aba')) return;
+    return fisMudar([{ t:'aba-', a:a.nome, rot:'Aba excluída' }], ()=>{ fs.aba[fs.tipo] = null; fisLimparFiltros(); });
+  }
+  if(!r) return;
+  const nome = fisVal('#fisEaNome'), col = fisVal('#fisEaCol'), del = fisVal('#fisEaDel');
+  let pos = +fisVal('#fisEaPos');
+  const ops = [];
+  if(del!==''){ const c = +del;
+    if(!await confirmar(`Apagar a coluna ${a.cab[c]}?`, `O conteúdo dela some da aba ${a.nome}.`, 'Apagar coluna')) return;
+    ops.push({ t:'col-', a:a.nome, c, de:a.cab[c], rot:'Coluna apagada' }); if(c<pos) pos--; }
+  if(col) ops.push({ t:'col+', a:a.nome, pos, nome:col, rot:'Coluna criada' });
+  if(nome && nome!==a.nome){
+    if(v.dados.abas.some(x=>x.nome===nome)) return toast(`Já existe uma aba chamada "${nome}".`);
+    ops.push({ t:'aba~', a:a.nome, para:nome, rot:'Aba renomeada' }); }
+  if(!ops.length) return;
+  fisMudar(ops, ()=>{ if(nome && nome!==a.nome) fs.aba[fs.tipo] = nome; });
+}
+async function fisRenomearCol(c){
+  const a = fisAbaObj(); if(!a || c>=a.cab.length) return;
+  const html = `<label class="fld"><span>Nome da coluna</span><input id="fisRcNome" maxlength="120" value="${esc(a.cab[c])}" required></label>`;
+  if(!await fisModal('Renomear coluna', `Aba ${a.nome}. Colunas chamadas “Status”, “Responsável” e “Empresa” ganham filtros e cores.`, html, 'Salvar')) return;
+  const nome = fisVal('#fisRcNome'); if(!nome || nome===a.cab[c]) return;
+  fisMudar([{ t:'cab', a:a.nome, c, de:a.cab[c], para:nome, rot:'Coluna renomeada' }]);
+}
+
+/* ---------- histórico de alterações, Excel e planilha do zero ---------- */
+async function fisLog(){
+  const tipo = fs.tipo; let rs;
+  try{ rs = await api('fiscal?log='+tipo); }catch(e){ return falha(e); }
+  const html = rs.length ? `<ul class="fislog">${rs.map(x=>`<li><small>${esc(dataBR(x.em))} · ${esc(x.aba||'')}</small><b>${esc(x.rotulo||x.op)}</b>${x.op==='cel'||x.op==='cab'||x.op==='aba~' ? `<span><s>${esc(x.de||'(vazio)')}</s> → ${esc(x.para||'(vazio)')}</span>` : x.para ? `<span>${esc(x.para)}</span>` : x.de ? `<span><s>${esc(x.de)}</s></span>` : ''}</li>`).join('')}</ul>`
+    : '<div class="nodata">Nenhuma alteração feita no site ainda.</div>';
+  await fisModal('Alterações', FIS_TIPOS[tipo].nome+': o que foi mudado aqui no site (as mais recentes primeiro).', html, '', 'Fechar');
+}
+async function fisBaixar(){
+  const v = fisVersao(); if(!v) return;
+  try{ await carregarXLSX(); }catch(e){ return falha(e); }
+  const wb = XLSX.utils.book_new(), usados = new Set();
+  v.dados.abas.forEach(a=>{
+    const aoa = [...a.titulo.map(t=>[t]), ...(a.titulo.length ? [[]] : []), a.cab, ...a.linhas];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = a.cab.map((h,i)=>({ wch: Math.min(45, Math.max(6, h.length+2, ...a.linhas.slice(0,400).map(l=>String(l[i]||'').length+1))) }));
+    let n = a.nome.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31) || 'Aba', k = 2;
+    while(usados.has(n.toLowerCase())) n = n.slice(0,28)+' '+(k++);
+    usados.add(n.toLowerCase()); XLSX.utils.book_append_sheet(wb, ws, n);
+  });
+  XLSX.writeFile(wb, `${FIS_TIPOS[fs.tipo].nome} ${fisHoje().replace(/\//g,'-')}.xlsx`);
+}
+async function fisComecarZero(){
+  const tipo = fs.tipo;
+  if(!await confirmar('Começar sem planilha?', `Cria uma planilha de ${FIS_TIPOS[tipo].nome.toLowerCase()} vazia, com a aba ${nomeMes(mesAtual())} e as colunas ${FIS_COLS_NOVO[tipo].join(', ')}. Dá para criar e renomear colunas depois.`, 'Criar')) return;
+  const dados = { abas:[{ nome:nomeMes(mesAtual()), titulo:[], cab:FIS_COLS_NOVO[tipo].slice(), linhas:[] }] };
+  try{
+    const r = await api('fiscal', { method:'POST', body:{ tipo, arquivo:'Criada no site', resumo:fisResumo(dados, tipo), dados } });
+    fs.verId[tipo] = r.id; fs.aba[tipo] = null;
+    await Promise.all([fisCarregarTipo(tipo), fisCarregarResumos()]);
+  }catch(e){ falha(e); }
+}
+
 /* ---------- eventos ---------- */
 $('fisTabs').onclick = e => { const b=e.target.closest('button'); if(b) location.hash = 'fiscal'+(b.dataset.t?'/'+b.dataset.t:''); };
 document.querySelectorAll('#sbFis [data-fis]').forEach(a=>a.addEventListener('click', ()=>fecharLateralMobile()));
@@ -388,6 +729,14 @@ $('fisView').addEventListener('click', e=>{
   const kp = e.target.closest('[data-cls]'); if(kp){ const c=kp.dataset.cls; fs.cls = fs.cls===c ? '' : c; return fisDesenharTipo(); }
   if(e.target.closest('#fisLimpar')){ fisLimparFiltros(); return fisDesenharTipo(); }
   if(e.target.closest('[data-atual]')){ e.preventDefault(); const D=fs.dados[fs.tipo]; fs.verId[fs.tipo]=D.historico[0].id; fs.aba[fs.tipo]=null; return fisDesenharTipo(); }
+  if(e.target.closest('[data-novomes]')) return fisNovoMes();
+  if(e.target.closest('[data-novalin]')) return fisNovaLinha();
+  if(e.target.closest('[data-edaba]')) return fisEditarAba();
+  if(e.target.closest('[data-log]')) return fisLog();
+  if(e.target.closest('[data-baixar]')) return fisBaixar();
+  if(e.target.closest('[data-zero]')) return fisComecarZero();
+  const del = e.target.closest('[data-del]'); if(del) return fisRemoverLinha(+del.closest('tr').dataset.r);
+  const th = e.target.closest('.fistab.ed th[data-c]'); if(th) return fisRenomearCol(+th.dataset.c);
 });
 let fisQT = null;
 $('fisView').addEventListener('input', e=>{
@@ -398,7 +747,8 @@ $('fisView').addEventListener('change', e=>{ const m = { fisEmp:'emp', fisResp:'
 
 async function fisEnviar(file){
   if(!fs.tipo || fs.ocupado || !file) return;
-  const tipo = fs.tipo;
+  const tipo = fs.tipo, D = fs.dados[tipo], atual = D && D.historico[0];
+  if(atual && atual.editadoEm && !await confirmar('Substituir a planilha atual?', `A versão atual foi editada aqui no site (última vez em ${dataBR(atual.editadoEm)}). A planilha ${file.name} vira a atual e as próximas edições valem para ela. A versão editada continua no histórico.`, 'Importar')) return;
   fs.ocupado = true; $('fisDrop').classList.add('busy'); $('fisDropT').textContent = 'Lendo '+file.name+'…';
   try{
     if(file.size > 40*1024*1024) throw new Error('Arquivo grande demais (máx. 40 MB).');
@@ -414,7 +764,7 @@ async function fisEnviar(file){
     toast(`${FIS_TIPOS[tipo].nome}: ${dados.abas.length} aba(s) atualizada(s)`);
     await Promise.all([fisCarregarTipo(tipo), fisCarregarResumos()]);
   }catch(e){ if(!e.silent) toast('Não consegui ler essa planilha. '+e.message); console.error(e); }
-  fs.ocupado = false; $('fisDrop').classList.remove('busy'); $('fisDropT').textContent = 'Arraste a planilha atualizada aqui';
+  fs.ocupado = false; $('fisDrop').classList.remove('busy'); $('fisDropT').textContent = 'Importar planilha';
 }
 async function fisApagar(h){
   const D = fs.dados[fs.tipo];

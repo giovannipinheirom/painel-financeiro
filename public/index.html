@@ -97,7 +97,7 @@
         <div class="drop" id="fisDrop">
           <input type="file" id="fisFile" accept=".xlsx,.xlsm,.xlsb,.xls,.csv" hidden>
           <div class="ico">⬆</div>
-          <div><b id="fisDropT">Arraste a planilha atualizada aqui</b><span id="fisDropS">ou clique para escolher (.xlsx). No SharePoint use Arquivo → Salvar como → Baixar uma cópia. Todas as abas são lidas e a versão nova vira a atual.</span></div>
+          <div><b id="fisDropT">Importar planilha</b><span id="fisDropS">Só precisa uma vez: depois edite tudo direto na tabela abaixo. Arraste o .xlsx aqui ou clique para escolher (no SharePoint: Arquivo → Salvar como → Baixar uma cópia). A planilha importada vira a versão atual.</span></div>
         </div>
         <div class="hist"><h3>Versões enviadas</h3><ul id="fisHist"></ul></div>
       </div>
@@ -237,6 +237,12 @@
   <label class="fld"><span>Total de parcelas do contrato *</span><input id="gQtd" type="number" min="1" max="360" required>
     <small class="hint" id="gInfo">As parcelas com data passada contam como pagas e entram em "Já pago" no painel do cliente.</small></label>
   <div class="mact"><button type="button" class="btn" id="bGerarNao">Cancelar</button><button type="submit" class="btn primary" id="bGerarSim">Gerar parcelas</button></div>
+</form></div>
+
+<div class="modal" id="mFis" hidden><form class="mbox fismbox" id="fFis" autocomplete="off">
+  <h2 id="fisMT"></h2><p class="s" id="fisMS"></p>
+  <div id="fisMC"></div>
+  <div class="mact"><button type="button" class="btn" id="fisMNo">Cancelar</button><button type="submit" class="btn primary" id="fisMOk">Salvar</button></div>
 </form></div>
 
 <div class="modal" id="mConf" hidden><div class="mbox">
