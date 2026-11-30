@@ -1725,3 +1725,8 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 @media (max-width:600px){ .fdash{padding:14px} .fdk b{font-size:20px} .fdrow{grid-template-columns:minmax(80px,40%) 1fr auto} }
 :root[data-theme="dark"] .fdv em{color:#ffc069}
 .fisrow[hidden]{display:none!important}
+
+/* fiscal: várias células selecionadas (arrastar, Shift+clique, Shift+setas) */
+.fistab td.rng{background:rgba(144,40,132,.13)!important}
+:root[data-theme="dark"] .fistab td.rng{background:rgba(214,120,200,.2)!important}
+.fised.multi .fisedpe{color:var(--tint);font-weight:600}

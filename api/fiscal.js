@@ -163,7 +163,8 @@ export default rota(async (req, res) => {
     const b = corpo(req);
     if (!ID_OK.test(b.id || '')) throw new HttpError(400, 'Versão inválida.');
     const ops = Array.isArray(b.ops) ? b.ops : [];
-    if (!ops.length || ops.length > 500) throw new HttpError(400, 'Nada para salvar.');
+    if (!ops.length) throw new HttpError(400, 'Nada para salvar.');
+    if (ops.length > 3000) throw new HttpError(400, 'Muitas células de uma vez (máx. 3.000). Selecione menos.');
     const resumo = b.resumo && typeof b.resumo === 'object' ? b.resumo : null;
     const salvo = await sql.begin(async tx => {
       const [r] = await tx`select id, tipo, dados from fiscal_planilhas where id = ${b.id} for update`;

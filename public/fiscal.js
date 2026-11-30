@@ -459,7 +459,7 @@ function fisDesenharTipo(){
   const barra = $('fisView').querySelector('.fisabas'), on = barra && barra.querySelector('.on');
   if(on) barra.scrollLeft = on.offsetLeft - barra.clientWidth/2 + on.offsetWidth/2;
   // a célula selecionada continua marcada depois de redesenhar
-  if(fisSelOk()) fisTd(fs.sel.r, fs.sel.c).classList.add('sel');
+  fisPintarSel();
 }
 function fisAbasLateral(){
   const box = $('sbFisAbas'), v = fs.tipo ? fisVersao() : null;
@@ -576,14 +576,18 @@ function fisEdPosicionar(){
   if(abaixo < 240 && rc.top > abaixo){ el.style.top=''; el.style.bottom = (H-rc.top+4)+'px'; el.style.maxHeight = Math.max(140, rc.top-12)+'px'; }
   else { el.style.bottom=''; el.style.top = (rc.bottom+4)+'px'; el.style.maxHeight = Math.max(140, abaixo-12)+'px'; }
 }
-function fisAbrirEditor(r, c, ini){
+function fisAbrirEditor(r, c, ini, manter){
   const a = fisAbaObj(); if(!a || !fisPodeEditar()) return;
   const td = $('fisView').querySelector(`.fistab tr[data-r="${r}"] td[data-c="${c}"]`), l = a.linhas[r];
   if(!td || !l) return;
   const X = fisAnalisar(a, fs.tipo);
   fisEdEl();
-  fisSel(r, c, false);
-  Object.assign(fed, { r, c, aba:a.nome, orig:l[c]||'', td, ops:fisEdOpcoes(a, X, r, c), sel:-1 });
+  if(!manter) fisSel(r, c, false);
+  // com várias células selecionadas, o valor escolhido vale para todas
+  const R = manter ? fisRange() : null, multi = R && R.rows.length*R.cols.length > 1 ? R : null;
+  Object.assign(fed, { r, c, aba:a.nome, orig:l[c]||'', td, ops:fisEdOpcoes(a, X, r, c), sel:-1, multi });
+  fed.el.querySelector('.fisedpe').textContent = multi ? `Vale para as ${fisN(multi.rows.length*multi.cols.length)} células selecionadas · Esc cancela` : 'Enter salva · Esc cancela · Tab vai para a próxima';
+  fed.el.classList.toggle('multi', !!multi);
   fed.inp.value = ini==null ? fed.orig : ini; // começar a digitar numa célula selecionada troca o conteúdo, como no Excel
   const emp = fisNomeEmp(a, X, r);
   fed.inp.placeholder = a.cab[c] + (emp && c!==X.emp ? ' · '+emp : '');
@@ -599,15 +603,27 @@ function fisFecharEditor(salvar){
   fed.el.hidden = true; if(fed.td) fed.td.classList.remove('editando'); fed.td = null;
 }
 function fisEdSalvar(val){
-  const { r, c, aba } = fed; fisFecharEditor(false);
-  fisSalvarCel(aba, r, c, val);
+  const { r, c, aba, multi } = fed; fisFecharEditor(false);
+  if(multi) fisSalvarVarias(aba, multi.rows.flatMap(rr=>multi.cols.map(cc=>({ r:rr, c:cc, para:val }))));
+  else fisSalvarCel(aba, r, c, val);
 }
-function fisSalvarCel(aba, r, c, val){
-  val = String(val).replace(/\s+/g,' ').trim();
-  const v = fisVersao(), a = v && v.dados.abas.find(x=>x.nome===aba); if(!a || !a.linhas[r]) return;
-  if(val === (a.linhas[r][c]||'')) return;
-  const X = fisAnalisar(a, fs.tipo), emp = fisNomeEmp(a, X, r);
-  fisMudar([{ t:'cel', a:aba, r, c, antes:a.linhas[r].slice(), para:val, rot:(emp && c!==X.emp ? emp+' · ' : '')+a.cab[c] }]);
+const fisSalvarCel = (aba, r, c, val) => fisSalvarVarias(aba, [{ r, c, para:val }]);
+// várias células de uma vez (colar, apagar, aplicar um status na seleção): uma alteração por célula, salvas juntas
+function fisSalvarVarias(aba, lista){
+  const v = fisVersao(), a = v && v.dados.abas.find(x=>x.nome===aba); if(!a) return;
+  const X = fisAnalisar(a, fs.tipo), atual = new Map(), ops = [];
+  for(const { r, c, para:p0 } of lista){
+    const base = atual.get(r) || a.linhas[r]; if(!base || c<0 || c>=a.cab.length) continue;
+    const para = String(p0==null ? '' : p0).replace(/\s+/g,' ').trim();
+    if(para === (base[c]||'')) continue;
+    const novo = base.slice(); while(novo.length<a.cab.length) novo.push(''); novo[c] = para; atual.set(r, novo);
+    const emp = fisNomeEmp(a, X, r);
+    ops.push({ t:'cel', a:aba, r, c, antes:base.slice(), para, rot:(emp && c!==X.emp ? emp+' · ' : '')+a.cab[c] });
+  }
+  if(!ops.length) return;
+  if(ops.length>3000) return toast('Muitas células de uma vez (máx. 3.000). Selecione menos.');
+  fisMudar(ops);
+  if(ops.length>1) toast(`${fisN(ops.length)} células alteradas`);
 }
 function fisEdTecla(e){
   if(/^(Arrow(Up|Down)|Enter|Escape|Tab)$/.test(e.key)) e.stopPropagation(); // não chega no atalho da tabela
@@ -632,18 +648,37 @@ function fisRolar(td){
   if(t.left < s.left) sc.scrollLeft -= s.left - t.left; else if(t.right > s.right) sc.scrollLeft += t.right - s.right;
   const t2 = td.getBoundingClientRect(); if(t2.top < 60) scrollBy(0, t2.top-80); else if(t2.bottom > innerHeight) scrollBy(0, t2.bottom-innerHeight+20);
 }
-function fisSel(r, c, rolar=true){
-  $('fisView').querySelectorAll('.fistab td.sel').forEach(x=>x.classList.remove('sel'));
-  fs.sel = { r, c, aba:fs.aba[fs.tipo], tipo:fs.tipo };
-  const td = fisTd(r, c); if(td){ td.classList.add('sel'); if(rolar) fisRolar(td); }
+// fs.sel = célula ativa (onde a seleção começou); fs.selFim = a outra ponta, quando há várias células selecionadas
+function fisSel(r, c, rolar=true, estender=false){
+  if(estender && fisSelOk()) fs.selFim = { r, c };
+  else { fs.sel = { r, c, aba:fs.aba[fs.tipo], tipo:fs.tipo }; fs.selFim = null; }
+  fisPintarSel();
+  if(rolar){ const td = fisTd(r, c); if(td) fisRolar(td); }
 }
 const fisSelOk = () => !!(fs.sel && fs.sel.tipo===fs.tipo && fs.sel.aba===fs.aba[fs.tipo] && fisTd(fs.sel.r, fs.sel.c));
-function fisMover(dr, dc){
+const fisLinhasVis = () => [...$('fisView').querySelectorAll('.fistab tbody tr[data-r]')].map(t=>+t.dataset.r);
+// retângulo selecionado, na ordem em que as linhas aparecem na tela (com filtros e classificação)
+function fisRange(){
+  if(!fisSelOk()) return null;
+  const vis = fisLinhasVis(), f = fs.selFim || fs.sel;
+  const p1 = vis.indexOf(fs.sel.r); let p2 = vis.indexOf(f.r); if(p2<0) p2 = p1;
+  const c1 = Math.min(fs.sel.c, f.c), c2 = Math.max(fs.sel.c, f.c);
+  return { rows: vis.slice(Math.min(p1,p2), Math.max(p1,p2)+1), cols: Array.from({ length:c2-c1+1 }, (_,k)=>c1+k) };
+}
+function fisPintarSel(){
+  $('fisView').querySelectorAll('.fistab td.sel, .fistab td.rng').forEach(x=>x.classList.remove('sel','rng'));
+  if(!fisSelOk()) return;
+  const R = fisRange();
+  if(R && R.rows.length*R.cols.length > 1) R.rows.forEach(r=>R.cols.forEach(c=>{ const td = fisTd(r, c); if(td) td.classList.add('rng'); }));
+  fisTd(fs.sel.r, fs.sel.c).classList.add('sel');
+}
+function fisMover(dr, dc, estender){
   const a = fisAbaObj(); if(!a || !fs.sel) return;
-  const trs = [...$('fisView').querySelectorAll('.fistab tbody tr[data-r]')]; if(!trs.length) return;
-  let i = trs.findIndex(t=>+t.dataset.r===fs.sel.r); if(i<0) i = 0;
-  i = Math.max(0, Math.min(trs.length-1, i+dr));
-  fisSel(+trs[i].dataset.r, Math.max(0, Math.min(a.cab.length-1, fs.sel.c+dc)));
+  const vis = fisLinhasVis(); if(!vis.length) return;
+  const de = estender ? (fs.selFim || fs.sel) : fs.sel;
+  let i = vis.indexOf(de.r); if(i<0) i = 0;
+  i = Math.max(0, Math.min(vis.length-1, i+dr));
+  fisSel(vis[i], Math.max(0, Math.min(a.cab.length-1, de.c+dc)), true, estender);
 }
 const fisTeclado = () => !$('v-fiscal').hidden && fs.tipo && fisPodeEditar() && (!fed.el || fed.el.hidden) && !document.querySelector('.modal:not([hidden])')
   && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) && fisSelOk();
@@ -651,24 +686,39 @@ document.addEventListener('keydown', e=>{
   if(!fisTeclado()) return;
   const { r, c } = fs.sel, k = e.key, mod = e.ctrlKey || e.metaKey || e.altKey;
   const mov = { ArrowDown:[1,0], ArrowUp:[-1,0], ArrowRight:[0,1], ArrowLeft:[0,-1] }[k];
-  if(mov && !mod){ e.preventDefault(); return fisMover(...mov); }
+  if(mov && !mod){ e.preventDefault(); return fisMover(...mov, e.shiftKey); }
+  if((k==='a' || k==='A') && (e.ctrlKey || e.metaKey)){ e.preventDefault(); const vis = fisLinhasVis(), a = fisAbaObj(); if(!vis.length || !a) return;
+    fs.sel = { r:vis[0], c:0, aba:fs.aba[fs.tipo], tipo:fs.tipo }; fs.selFim = { r:vis[vis.length-1], c:a.cab.length-1 }; return fisPintarSel(); }
   if(k==='Tab'){ e.preventDefault(); return fisMover(0, e.shiftKey ? -1 : 1); }
-  if(k==='Enter' || k==='F2'){ e.preventDefault(); return fisAbrirEditor(r, c); }
-  if(k==='Home' && !mod){ e.preventDefault(); return fisMover(0, -999); }
-  if(k==='End' && !mod){ e.preventDefault(); return fisMover(0, 999); }
-  if(k==='Delete' || k==='Backspace'){ e.preventDefault(); return fisSalvarCel(fs.aba[fs.tipo], r, c, ''); }
-  if(k==='Escape'){ $('fisView').querySelectorAll('.fistab td.sel').forEach(x=>x.classList.remove('sel')); fs.sel = null; return; }
-  if(k.length===1 && !mod){ e.preventDefault(); return fisAbrirEditor(r, c, k); }
+  if(k==='Enter' || k==='F2'){ e.preventDefault(); return fisAbrirEditor(r, c, null, true); }
+  if(k==='Home' && !mod){ e.preventDefault(); return fisMover(0, -999, e.shiftKey); }
+  if(k==='End' && !mod){ e.preventDefault(); return fisMover(0, 999, e.shiftKey); }
+  if(k==='Delete' || k==='Backspace'){ e.preventDefault(); const R = fisRange();
+    return fisSalvarVarias(fs.aba[fs.tipo], R.rows.flatMap(rr=>R.cols.map(cc=>({ r:rr, c:cc, para:'' })))); }
+  if(k==='Escape'){ fs.sel = null; fs.selFim = null; return fisPintarSel(); }
+  if(k.length===1 && !mod){ e.preventDefault(); return fisAbrirEditor(r, c, k, true); }
 });
 document.addEventListener('copy', e=>{
   if(!fisTeclado() || String(getSelection())) return;
-  const a = fisAbaObj(), l = a && a.linhas[fs.sel.r]; if(!l) return;
-  e.preventDefault(); e.clipboardData.setData('text/plain', l[fs.sel.c] || ''); toast('Célula copiada');
+  const a = fisAbaObj(), R = fisRange(); if(!a || !R) return;
+  // copia como o Excel: colunas separadas por tab e linhas por quebra de linha (dá para colar no Excel)
+  e.preventDefault(); e.clipboardData.setData('text/plain', R.rows.map(r=>R.cols.map(c=>a.linhas[r][c]||'').join('\t')).join('\r\n'));
+  const n = R.rows.length*R.cols.length; toast(n>1 ? `${fisN(n)} células copiadas` : 'Célula copiada');
 });
 document.addEventListener('paste', e=>{
   if(!fisTeclado()) return;
-  const t = (e.clipboardData.getData('text/plain') || '').split(/\r?\n/)[0].split('\t')[0];
-  e.preventDefault(); fisSalvarCel(fs.aba[fs.tipo], fs.sel.r, fs.sel.c, t);
+  const linhas = (e.clipboardData.getData('text/plain') || '').replace(/\r?\n$/, '').split(/\r?\n/).map(l=>l.split('\t'));
+  const R = fisRange(), vis = fisLinhasVis(), a = fisAbaObj(); if(!R || !a) return;
+  e.preventDefault();
+  let lista = [];
+  if(linhas.length===1 && linhas[0].length===1) // um valor só: preenche toda a seleção
+    lista = R.rows.flatMap(r=>R.cols.map(c=>({ r, c, para:linhas[0][0] })));
+  else { // um bloco: cola a partir do canto de cima à esquerda da seleção
+    const p0 = vis.indexOf(R.rows[0]), c0 = R.cols[0];
+    linhas.forEach((l,i)=>{ const r = vis[p0+i]; if(r==null) return; l.forEach((v,j)=>{ if(c0+j < a.cab.length) lista.push({ r, c:c0+j, para:v }); }); });
+    const ult = vis[Math.min(vis.length-1, p0+linhas.length-1)]; fs.selFim = { r:ult, c:Math.min(a.cab.length-1, c0+Math.max(...linhas.map(l=>l.length))-1) };
+  }
+  fisSalvarVarias(fs.aba[fs.tipo], lista);
 });
 // abre no mousedown (e não no click) porque salvar a célula anterior redesenha a tabela
 document.addEventListener('mousedown', e=>{
@@ -677,14 +727,26 @@ document.addEventListener('mousedown', e=>{
   const td = e.target.closest && e.target.closest('#fisView .fistab.ed td[data-c]');
   const alvo = td ? { r:+td.parentElement.dataset.r, c:+td.dataset.c } : null;
   // clique fora de uma célula (num botão, por ex.): a tabela só é redesenhada depois do clique, senão o botão some antes
-  const jaSel = alvo && !aberto && fisSelOk() && fs.sel.r===alvo.r && fs.sel.c===alvo.c;
+  const jaSel = alvo && !aberto && fisSelOk() && !fs.selFim && fs.sel.r===alvo.r && fs.sel.c===alvo.c;
   if(aberto){ fs.adiar = !alvo; fisFecharEditor(true); }
   if(alvo && e.button===0){ e.preventDefault();
     const at = document.activeElement; if(at && at!==document.body && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName)) at.blur();
     // clique seleciona; clicar de novo na mesma célula edita (no celular, sem teclado, já edita no primeiro toque)
-    if(jaSel || matchMedia('(hover:none)').matches) fisAbrirEditor(alvo.r, alvo.c); else fisSel(alvo.r, alvo.c, false); }
+    // Shift+clique estende a seleção; clicar e arrastar seleciona várias células
+    if(e.shiftKey && fisSelOk()) fisSel(alvo.r, alvo.c, false, true);
+    else if(jaSel || matchMedia('(hover:none)').matches) fisAbrirEditor(alvo.r, alvo.c);
+    else { fisSel(alvo.r, alvo.c, false); fs.arrastando = true; } }
 }, true);
-document.addEventListener('mouseup', ()=>{ if(!fs.adiar) return; fs.adiar = false;
+document.addEventListener('mousemove', e=>{
+  if(!fs.arrastando) return;
+  if(!(e.buttons & 1)){ fs.arrastando = false; return; }
+  const td = e.target.closest && e.target.closest('#fisView .fistab.ed td[data-c]'); if(!td) return;
+  const r = +td.parentElement.dataset.r, c = +td.dataset.c, f = fs.selFim || fs.sel;
+  if(!fs.sel) return;
+  if(r===fs.sel.r && c===fs.sel.c){ if(fs.selFim){ fs.selFim = null; fisPintarSel(); } return; } // voltou para a célula inicial
+  if(f.r!==r || f.c!==c) fisSel(r, c, false, true);
+});
+document.addEventListener('mouseup', ()=>{ fs.arrastando = false; if(!fs.adiar) return; fs.adiar = false;
   setTimeout(()=>{ if(fs.desenharPend){ fs.desenharPend = false; if(fs.dados[fs.tipo]) fisDesenharTipo(); } }, 0); });
 document.addEventListener('scroll', e=>{ if(fed.el && !fed.el.contains(e.target)) fisEdPosicionar(); }, true);
 window.addEventListener('resize', ()=>fisEdPosicionar());
