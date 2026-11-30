@@ -1663,3 +1663,11 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 /* fiscal: o mouse não marca célula nem linha na tabela editável (só a célula selecionada fica destacada) */
 .fistab.ed tr:hover td{background:transparent}
 .fistab.ed tr.r-ok:hover td{background:rgba(52,199,89,.09)}
+
+/* fiscal: usa a largura toda da tela e a tabela ocupa quase toda a altura (planilhas grandes) */
+body.has-side.setor-fiscal main{padding-left:22px;padding-right:22px}
+body.has-side.setor-fiscal main > #v-fiscal{max-width:none}
+.fisscroll{max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px)}
+.fistab{font-size:13px}
+.fistab td{padding:7px 10px}
+@media (max-width:900px){ body.has-side.setor-fiscal main{padding-left:12px;padding-right:12px} }
