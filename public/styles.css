@@ -1596,7 +1596,6 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisabas .fisnova{background:transparent;border:1.5px dashed var(--line);color:var(--tint);font-weight:600}
 .fisabas .fisnova:hover{background:var(--tint-cl);border-color:var(--tint)}
 .fistab.ed td[data-c]{cursor:pointer}
-.fistab.ed td[data-c]:hover{background:var(--tint-cl);box-shadow:inset 0 0 0 1px var(--ring)}
 .fistab.ed th[data-c]{cursor:pointer}
 .fistab.ed th[data-c]:hover{color:var(--tint)}
 .fistab td.editando{box-shadow:inset 0 0 0 2px var(--tint)!important;background:var(--tint-cl)}
@@ -1633,11 +1632,10 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 /*escuro*/:where(:root[data-theme="dark"]) .fisst.pes{color:#a0abd4}
 .fistab tr.r-ok td{background:rgba(52,199,89,.09)}
 .fistab tr.r-ok:hover td{background:rgba(52,199,89,.16)}
-.fistab.ed tr.r-ok td[data-c]:hover{background:rgba(52,199,89,.2)}
 .fisedops button .fisst.pes{font-weight:600}
 
 /* fiscal: célula selecionada (navegação pelo teclado, como no Excel) */
-.fistab td.sel{box-shadow:inset 0 0 0 2px var(--tint)!important;background:var(--tint-cl)}
+.fistab td.sel{box-shadow:inset 0 0 0 2px var(--tint)!important;background:var(--tint-cl)!important}
 .fistab.ed{user-select:none;-webkit-user-select:none}
 
 /* fiscal: filtro de coluna como no Excel */
@@ -1661,3 +1659,7 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisfm .fmact{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
 .fisfm{overflow-y:auto}
 .fisfm > *{flex:none}
+
+/* fiscal: o mouse não marca célula nem linha na tabela editável (só a célula selecionada fica destacada) */
+.fistab.ed tr:hover td{background:transparent}
+.fistab.ed tr.r-ok:hover td{background:rgba(52,199,89,.09)}
