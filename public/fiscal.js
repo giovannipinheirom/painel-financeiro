@@ -256,6 +256,7 @@ async function abrirFiscal(tipo){
   if(!fs.dados[tipo]){ $('fisHist').innerHTML='<li class="none">Carregando…</li>'; $('fisView').innerHTML='<div class="nodata">Carregando planilha…</div>'; }
   else fisDesenharTipo();
   await fisCarregarTipo(tipo);
+  if(tipo==='iss' && fs.tipo==='iss') fisAlertaVenc(); // toda vez que entra nas guias de ISS
 }
 async function fisCarregarResumos(){
   try{ fs.resumos = await api('fiscal'); }catch(e){ return falha(e); }
@@ -1242,34 +1243,68 @@ async function fisMontarDoFechamento(){
   }catch(e){ falha(e); }
 }
 /* ---------- guias de ISS: vencimento por município ---------- */
-// painel de avisos: as datas de vencimento da aba, agrupadas, com os municípios e quantas guias ainda faltam enviar
-function fisPainelVenc(a, X, curto){
-  const vc = fisColVenc(a), mc = fisColMun(a);
-  if(vc<0) return curto ? '' : `<div class="fvp vazio">${ICON.cal}<span>Os vencimentos ainda não foram preenchidos nesta aba.</span><button type="button" class="btn sm" data-venc>Preencher vencimentos</button></div>`;
+// junta as datas de vencimento da aba: cada data com os municípios e as empresas que ainda faltam enviar
+function fisGruposVenc(a, X){
+  const vc = fisColVenc(a), mc = fisColMun(a); if(vc<0) return null;
   const hoje = hojeISO(), grupos = new Map();
   a.linhas.forEach((l,i)=>{ if(!X.valida[i]) return; const iso = fisData(l[vc]); if(!iso) return;
-    const g = grupos.get(iso) || { iso, br:l[vc], muns:new Map(), tot:0, falta:0 };
-    const m = mc>=0 ? (l[mc]||'Sem município') : ''; const gm = g.muns.get(fisMunChave(m)) || { nome:m, tot:0, falta:0 };
+    const g = grupos.get(iso) || { iso, br:l[vc], muns:new Map(), tot:0, falta:0, emps:[] };
+    const m = mc>=0 ? (l[mc]||'Sem município') : '', k = fisMunChave(m), gm = g.muns.get(k) || { nome:m, tot:0, falta:0 };
     const pend = X.cls[i]!=='ok' && X.cls[i]!=='na';
-    g.tot++; gm.tot++; if(pend){ g.falta++; gm.falta++; }
-    g.muns.set(fisMunChave(m), gm); grupos.set(iso, g); });
-  const dias = iso => Math.round((new Date(iso+'T12:00') - new Date(hoje+'T12:00'))/864e5);
-  let gs = [...grupos.values()].sort((p,q)=>p.iso<q.iso?-1:1);
-  // vencidas que ainda faltam, hoje e os próximos 15 dias; se não houver nada perto, a próxima data
-  let vis = gs.filter(g=>(dias(g.iso)<0 && g.falta) || (dias(g.iso)>=0 && dias(g.iso)<=15));
-  if(!vis.length){ const prox = gs.find(g=>dias(g.iso)>=0); if(prox) vis = [prox]; }
-  if(!vis.length) return curto ? '' : `<div class="fvp vazio">${ICON.cal}<span>Nenhum vencimento próximo nesta aba.</span></div>`;
-  const hojeG = vis.find(g=>dias(g.iso)===0 && g.falta);
-  const card = g => { const d = dias(g.iso), cls = !g.falta ? 'ok' : d<0 ? 'atr' : d===0 ? 'hoje' : d<=3 ? 'pend' : 'fut';
-    const quando = d<0 ? `venceu há ${-d} dia(s)` : d===0 ? 'vence HOJE' : d===1 ? 'vence amanhã' : `vence em ${d} dias`;
-    const muns = [...g.muns.values()].sort((p,q)=>q.falta-p.falta || q.tot-p.tot);
-    return `<button type="button" class="fvc ${cls}" ${curto ? 'data-ir="iss"' : `data-vfiltro="${esc(JSON.stringify(muns.map(m=>m.nome)))}"`} title="${curto ? 'Abrir as guias de ISS' : 'Mostrar só esses municípios na tabela'}">
-      <div class="fvd"><b>${esc(g.br.slice(0,5))}</b><span>${quando}</span></div>
-      <div class="fvm">${muns.map(m=>`<span>${esc(m.nome)} <em>${m.falta ? `faltam ${m.falta} de ${m.tot}` : `${m.tot} enviada(s) ✓`}</em></span>`).join('')}</div>
-      <div class="fvn">${g.falta ? `<b>${g.falta}</b> guia(s) a enviar` : 'tudo enviado ✓'}</div></button>`; };
-  return `<div class="fvp${hojeG ? ' alerta' : ''}">
-    <div class="fvpt">${ICON.cal}<b>${hojeG ? `Hoje vence o ISS de ${esc([...hojeG.muns.values()].map(m=>m.nome).join(', '))}: faltam ${hojeG.falta} guia(s)` : 'Próximos vencimentos do ISS'}</b><span>aba ${esc(a.nome)}</span></div>
-    <div class="fvcs">${vis.map(card).join('')}</div></div>`;
+    g.tot++; gm.tot++; if(pend){ g.falta++; gm.falta++; g.emps.push(fisNomeEmp(a, X, i) || l.find(Boolean)); }
+    g.muns.set(k, gm); grupos.set(iso, g); });
+  const gs = [...grupos.values()].sort((p,q)=>p.iso<q.iso?-1:1);
+  gs.forEach(g=>{ g.dias = Math.round((new Date(g.iso+'T12:00') - new Date(hoje+'T12:00'))/864e5);
+    g.cls = !g.falta ? 'ok' : g.dias<0 ? 'atr' : g.dias===0 ? 'hoje' : g.dias<=3 ? 'pend' : 'fut';
+    g.lista = [...g.muns.values()].sort((p,q)=>q.falta-p.falta || q.tot-p.tot); });
+  return gs;
+}
+const fisNomesMun = g => g.lista.map(m=>m.nome).join(', ');
+// painel em cima da tabela: um destaque grande com a situação e o calendário do mês de vencimento
+function fisPainelVenc(a, X, curto){
+  const gs = fisGruposVenc(a, X);
+  if(!gs) return curto ? '' : `<div class="fvp vazio">${ICON.cal}<span>Os vencimentos ainda não foram preenchidos nesta aba.</span><button type="button" class="btn sm" data-venc>Preencher vencimentos</button></div>`;
+  if(!gs.length) return curto ? '' : `<div class="fvp vazio">${ICON.cal}<span>Nenhuma data de vencimento nesta aba.</span><button type="button" class="btn sm" data-venc>Preencher vencimentos</button></div>`;
+  const vencidos = gs.filter(g=>g.cls==='atr'), hoje = gs.filter(g=>g.cls==='hoje'), prox = gs.find(g=>g.falta && g.dias>0);
+  const faltaTot = gs.reduce((t,g)=>t+g.falta, 0);
+  let tom, titulo, sub;
+  if(vencidos.length){ const f = vencidos.reduce((t,g)=>t+g.falta,0); tom = 'atr'; titulo = 'ISS VENCIDO';
+    sub = `${f} guia(s) não enviada(s) · ${vencidos.map(g=>`${g.br.slice(0,5)} ${fisNomesMun(g)}`).join(' · ')}`
+      + (hoje.length ? ` — e HOJE vence ${hoje.map(fisNomesMun).join(', ')} (faltam ${hoje.reduce((t,g)=>t+g.falta,0)})` : ''); }
+  else if(hoje.length){ const f = hoje.reduce((t,g)=>t+g.falta,0); tom = 'hoje'; titulo = 'VENCE HOJE';
+    sub = `${fisNomesMun(hoje[0])} · faltam ${f} guia(s)`; }
+  else if(prox){ tom = prox.dias<=3 ? 'pend' : 'fut'; titulo = prox.dias===1 ? 'Vence amanhã' : `Vence em ${prox.dias} dias`;
+    sub = `${prox.br} · ${fisNomesMun(prox)} · faltam ${prox.falta} guia(s)`; }
+  else { tom = 'ok'; titulo = 'Tudo enviado ✓'; sub = 'Todas as guias com vencimento nesta aba já foram enviadas.'; }
+  const ic = tom==='ok' ? ICON.check : tom==='fut' ? ICON.cal : ICON.alert;
+  const destaque = `<div class="fvh ${tom}"><div class="fvhi">${ic}</div><div class="fvht"><b>${esc(titulo)}</b><span>${esc(sub)}</span>
+      ${faltaTot && tom!=='ok' ? `<button type="button" class="btn sm" ${curto ? 'data-ir="iss"' : `data-vfiltro="${esc(JSON.stringify((vencidos.length ? vencidos : hoje.length ? hoje : prox ? [prox] : []).flatMap(g=>g.lista.map(m=>m.nome))))}"`}>Ver as empresas →</button>` : ''}</div></div>`;
+  if(curto) return `<div class="fvp curto">${destaque}</div>`;
+  // calendário do mês atual (se houver vencimento nele); senão, do próximo vencimento
+  const mesHoje = hojeISO().slice(0,7), foco = gs.find(g=>g.iso.startsWith(mesHoje)) || prox || gs.find(g=>g.dias>=0) || gs[gs.length-1], [y,m] = foco.iso.split('-').map(Number);
+  const prim = new Date(y, m-1, 1).getDay(), ult = new Date(y, m, 0).getDate(), hj = hojeISO();
+  const porDia = new Map(gs.filter(g=>g.iso.startsWith(foco.iso.slice(0,7))).map(g=>[+g.iso.slice(8), g]));
+  let cels = Array.from({ length:prim }, ()=>'<div class="fvk fora"></div>').join('');
+  for(let d=1; d<=ult; d++){ const iso = foco.iso.slice(0,8)+String(d).padStart(2,'0'), g = porDia.get(d), dw = new Date(y, m-1, d).getDay();
+    cels += g ? `<button type="button" class="fvk tem ${g.cls}${iso===hj?' hj':''}" data-vfiltro="${esc(JSON.stringify(g.lista.map(x=>x.nome)))}" title="${esc(fisNomesMun(g))}: ${g.falta ? 'faltam '+g.falta+' de '+g.tot : 'todas enviadas'}">
+        <i>${d}</i><span>${esc(g.lista.slice(0,2).map(x=>x.nome).join(', '))}${g.lista.length>2 ? ' +'+(g.lista.length-2) : ''}</span><em>${g.falta ? `faltam ${g.falta}` : '✓ enviadas'}</em></button>`
+      : `<div class="fvk${iso===hj?' hj':''}${dw===0||dw===6?' fds':''}"><i>${d}</i></div>`; }
+  const cal = `<div class="fvcal"><div class="fvcalt">${esc(nomeMes(foco.iso.slice(0,7)))}</div>
+    <div class="fvsem">${['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(x=>`<span>${x}</span>`).join('')}</div><div class="fvdias">${cels}</div></div>`;
+  return `<div class="fvp grande ${tom}">${destaque}${cal}</div>`;
+}
+// aviso que abre ao entrar nas guias de ISS quando há guia vencendo hoje ou já vencida
+async function fisAlertaVenc(){
+  const a = fisAbaObj(); if(!a || fs.tipo!=='iss') return;
+  const gs = fisGruposVenc(a, fisAnalisar(a, 'iss')); if(!gs) return;
+  const urg = gs.filter(g=>g.cls==='atr' || g.cls==='hoje'); if(!urg.length) return;
+  const html = `<div class="fval">${urg.map(g=>`<div class="fvali ${g.cls}"><div class="fvald"><b>${esc(g.br.slice(0,5))}</b><span>${g.cls==='hoje' ? 'vence hoje' : `venceu há ${-g.dias} dia(s)`}</span></div>
+      <div class="fvalm"><b>${esc(fisNomesMun(g))}</b><span>faltam ${g.falta} de ${g.tot} guia(s)</span><small>${esc(g.emps.slice(0,8).join(' · '))}${g.emps.length>8 ? ` · +${g.emps.length-8}` : ''}</small></div></div>`).join('')}</div>`;
+  const vencido = urg.some(g=>g.cls==='atr');
+  const ok = await fisModal(vencido ? '⚠️ Tem ISS vencido' : '⚠️ Hoje vence ISS', `Aba ${a.nome}: guias que ainda não foram enviadas.`, html, 'Ver as empresas', 'Fechar');
+  if(ok && fs.tipo==='iss'){ const mc = fisColMun(a); if(mc<0) return;
+    const nomes = new Set(urg.flatMap(g=>g.lista.map(m=>fisMunChave(m.nome))));
+    fs.colf = { ...fs.colf, [mc]: new Set(a.linhas.map(l=>l[mc]||'').filter(v=>nomes.has(fisMunChave(v)))) }; fisDesenharTipo(); }
 }
 // dias de vencimento já conhecidos (mês seguinte à competência): São Paulo confirmado na prefeitura; os outros informados pelo escritório.
 // O que for salvo em "Vencimentos" vale por cima destes.
