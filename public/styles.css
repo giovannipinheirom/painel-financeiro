@@ -1796,3 +1796,37 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fvi span{flex:1;min-width:0}
 .fvi small{color:var(--muted);margin-left:4px}
 .fvi input{width:74px;font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center}
+
+/* guias de ISS: painel de vencimentos */
+.fvp{border-radius:18px;padding:12px 14px;margin-bottom:14px;background:var(--lg-bg-claro);box-shadow:var(--lg-rim),var(--lg-sombra-leve)}
+.fvp.alerta{box-shadow:inset 0 0 0 2px #ff3b30,var(--lg-sombra-leve)}
+.fvp.vazio{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.fvp.vazio svg,.fvpt svg{width:18px;height:18px;flex:none}
+.fvp.vazio span{flex:1}
+.fvpt{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;flex-wrap:wrap}
+.fvpt span{color:var(--muted);font-size:12px;margin-left:auto}
+.fvp.alerta .fvpt{color:#d70015}
+/*escuro*/:where(:root[data-theme="dark"]) .fvp.alerta .fvpt{color:#fb7380}
+.fvcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.fvc{display:flex;flex-direction:column;gap:6px;text-align:left;border:0;font:inherit;color:var(--ink);background:var(--card);border-radius:14px;padding:10px 12px;border-left:5px solid #c7c7cc;cursor:pointer;box-shadow:var(--lg-rim)}
+/*escuro*/:where(:root[data-theme="dark"]) .fvc{border-left:5px solid #525255}
+.fvc:hover{filter:brightness(.97)}
+.fvc.atr{border-left-color:#ff3b30;background:rgba(255,59,48,.08)}
+.fvc.hoje{border-left-color:#ff3b30;background:rgba(255,59,48,.12)}
+.fvc.pend{border-left-color:#ff9500;background:rgba(255,149,0,.09)}
+.fvc.fut{border-left-color:#566BAF}
+.fvc.ok{border-left-color:#34c759;background:rgba(52,199,89,.08)}
+.fvd{display:flex;align-items:baseline;gap:8px}
+.fvd b{font-size:20px;font-weight:700;letter-spacing:-.02em}
+.fvd span{font-size:12px;font-weight:600;color:var(--muted)}
+.fvc.atr .fvd span,.fvc.hoje .fvd span{color:#d70015}
+/*escuro*/:where(:root[data-theme="dark"]) .fvc.atr .fvd span,:where(:root[data-theme="dark"]) .fvc.hoje .fvd span{color:#fb7380}
+.fvc.pend .fvd span{color:#c93400}
+/*escuro*/:where(:root[data-theme="dark"]) .fvc.pend .fvd span{color:#fc9c7a}
+.fvm{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.fvm span{overflow-wrap:anywhere}
+.fvm em{font-style:normal;color:var(--muted);font-size:11.5px}
+.fvn{font-size:12px;color:var(--muted)}
+.fvn b{color:var(--ink);font-size:13px}
+:root[data-theme="dark"] .fvc.atr .fvd span,:root[data-theme="dark"] .fvc.hoje .fvd span,:root[data-theme="dark"] .fvp.alerta .fvpt{color:#ff8a80}
+:root[data-theme="dark"] .fvc.pend .fvd span{color:#ffc069}
