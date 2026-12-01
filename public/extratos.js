@@ -479,14 +479,22 @@ async function extImportarPlanilha(f){
 }
 
 // gerar o painel a partir dos lançamentos
-function extMarcarDesatualizado(){ $('bExtGerar').classList.add('pulsa'); $('bExtGerar').textContent = 'Atualizar painel'; }
+// qualquer mudança (extrato, faturamento, saldo, carteira, regra, classificação) republica o painel sozinha
+let extTimerPainel = null;
+function extMarcarDesatualizado(){
+  $('bExtGerar').classList.add('pulsa'); $('bExtGerar').textContent = 'Atualizar painel';
+  clearTimeout(extTimerPainel); extTimerPainel = setTimeout(()=>{ extFila = extFila.then(()=>extGerarPainel(true)); }, 1200);
+}
 async function extGerarPainel(auto){
+  clearTimeout(extTimerPainel);
   if(!st.ext || !st.ext.D.lanc.length) return auto ? null : toast('Importe os extratos primeiro.');
   try{
     const D = st.ext.D, M = extMontarModelo(D), pend = M.P.pend.length;
     const falta = !D.regras.length ? 'a empresa ainda não tem regras de classificação (importe a planilha de referência)'
       : !D.depara.length ? 'a empresa ainda não tem o de-para das classificações (importe a planilha de referência)'
-      : pend > Math.max(20, D.lanc.length * 0.1) ? `${pend.toLocaleString('pt-BR')} de ${D.lanc.length.toLocaleString('pt-BR')} lançamentos estão sem classificação` : '';
+      : '';
+    // lançamentos sem classificação não travam a atualização: ficam fora do painel e aparecem no aviso
+    if(!auto && !falta && pend > Math.max(20, D.lanc.length * 0.1) && !await confirmar('Atualizar o painel?', `${pend.toLocaleString('pt-BR')} de ${D.lanc.length.toLocaleString('pt-BR')} lançamentos estão sem classificação e ficam fora do painel até serem classificados.`, 'Atualizar')) return null;
     if(falta){
       if(auto){ toast(`O painel NÃO foi atualizado: ${falta}.`); $('bExtGerar').classList.add('pulsa'); return null; }
       if(!await confirmar('Atualizar o painel mesmo assim?', `Atenção: ${falta}. O painel publicado vai ser substituído por um com esses dados incompletos.`, 'Atualizar mesmo assim')) return null;
