@@ -44,6 +44,8 @@
       <div class="sbh"><span id="sbEmpNome">Nesta empresa</span></div>
       <a class="sbi" href="#" data-ir="adminrow" data-ic="upload"><span>Planilha e histórico</span></a>
       <a class="sbi" href="#" data-ir="extBox" data-ic="bank"><span>Extratos bancários</span></a>
+      <a class="sbi" href="#" data-ir="fatBox" data-ic="chart"><span>Faturamento</span></a>
+      <a class="sbi" href="#" data-ir="cartBox" data-ic="users"><span>Posição de clientes</span></a>
       <a class="sbi" href="#" data-ir="contasBox" data-ic="cal"><span>Contas a pagar</span></a>
       <a class="sbi" href="#" data-ir="contratosBox" data-ic="sign"><span>Contratos</span></a>
       <a class="sbi" href="#" data-ir="repBox" data-ic="users"><span>Repasses</span></a>
@@ -172,15 +174,23 @@
         <button class="btn sm" id="bExtPlan" type="button">Importar planilha de referência</button>
         <button class="btn sm primary" id="bExtGerar" type="button">Atualizar painel</button></div>
       <div class="repdrop" id="extDrop"><b>Arraste aqui os extratos baixados do banco</b><span>BB, Sicredi, Stone e Cora, do jeito que o banco gera (Excel ou CSV). Pode mandar vários de uma vez e períodos repetidos: o que já foi importado é reconhecido e não duplica. O painel é atualizado sozinho.</span></div>
+      <div class="repdrop extcons" id="extConsDrop"><input type="file" id="extConsFile" accept=".xlsx,.xlsm,.xlsb,.xls,.csv" hidden>
+        <b>Consolidado</b><span id="extConsInfo">Arraste aqui o consolidado (ou clique para escolher). A importação dele ainda vai ser configurada.</span></div>
       <div id="extBancos" class="extbancos"></div>
       <div id="extPend"></div>
-      <details class="extsec"><summary>Faturamento e rendimentos por mês</summary><div id="extMeses"></div></details>
       <details class="extsec"><summary>Saldos iniciais das contas</summary><div id="extSaldos"></div></details>
-      <details class="extsec"><summary>Posição de clientes</summary>
+    </div>
+    <div class="ctrbox" id="fatBox" hidden>
+      <div class="cbh"><h3>Faturamento</h3><span class="cbs">faturamento bruto e rendimentos das aplicações, mês a mês</span></div>
+      <div id="extMeses"></div>
+      <small class="hint">O painel é atualizado sozinho a cada valor salvo. Ele abre no mês mais recente com lançamentos: lance o faturamento desse mês também.</small>
+    </div>
+    <div class="ctrbox" id="cartBox" hidden>
+      <div class="cbh"><h3>Posição de clientes</h3><span class="cbs">títulos a receber por banco</span></div>
         <div class="extcart"><label>Banco <select id="extCartBanco"></select></label>
           <textarea id="extCartTxt" placeholder="Cole aqui as colunas copiadas do Excel: nome · classificação · vencimento · valor"></textarea>
           <div class="mact" style="margin-top:8px"><small class="hint" id="extCartInfo" style="margin:0 auto 0 0"></small><button class="btn sm primary" id="bExtCart" type="button">Salvar carteira</button></div>
-          <small class="hint">Cada vez que você cola, a carteira daquele banco é substituída. "Recebido" (ou pago) conta como recebido; com vencimento passado conta como vencido; o resto, em aberto.</small></div></details>
+          <small class="hint">Cada vez que você cola, a carteira daquele banco é substituída. "Recebido" (ou pago) conta como recebido; com vencimento passado conta como vencido; o resto, em aberto.</small></div>
     </div>
     <div class="err" id="err" hidden></div>
     <div class="toolbar" id="tbar" hidden>
@@ -237,6 +247,14 @@
   <label class="fld"><span>Início do contrato (data da 1ª parcela) *</span><input id="gData" type="date" required></label>
   <label class="fld"><span>Total de parcelas do contrato *</span><input id="gQtd" type="number" min="1" max="360" required>
     <small class="hint" id="gInfo">As parcelas com data passada contam como pagas e entram em "Já pago" no painel do cliente.</small></label>
+  <fieldset class="gent"><legend>Entrada <small>(opcional)</small></legend>
+    <div class="gentrow">
+      <label class="fld"><span>Nº de parcelas de entrada</span><input id="gEQtd" type="number" min="0" max="24" placeholder="0"></label>
+      <label class="fld"><span>Valor de cada uma (R$)</span><input id="gEVal" inputmode="decimal" placeholder="0,00"></label>
+      <label class="fld"><span>Data da 1ª entrada</span><input id="gEData" type="date"></label>
+    </div>
+    <small class="hint">As entradas são numeradas à parte (Entrada 1/2, 2/2…), uma por mês a partir da data, e não contam como parcela mensal.</small>
+  </fieldset>
   <div class="mact"><button type="button" class="btn" id="bGerarNao">Cancelar</button><button type="submit" class="btn primary" id="bGerarSim">Gerar parcelas</button></div>
 </form></div>
 
