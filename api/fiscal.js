@@ -10,7 +10,7 @@
 // DELETE ?id=Y        apaga uma versão
 import { rota, db, exigirAdmin, corpo, novoId, texto, ID_OK, HttpError } from './_lib.js';
 
-const TIPOS = ['parcelamento', 'fechamento', 'obrigacoes'];
+const TIPOS = ['parcelamento', 'fechamento', 'obrigacoes', 'iss'];
 const MANTER = 20;     // versões guardadas por tipo
 const MANTER_LOG = 3000; // alterações guardadas por tipo
 

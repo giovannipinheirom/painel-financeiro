@@ -13,10 +13,11 @@ Site para o consultor cadastrar empresas, enviar a planilha de conciliação de 
 ## Setor fiscal
 Ao entrar, o consultor escolhe o setor: **Financeiro** (tudo o que já existia) ou **Fiscal**. Dá para trocar a qualquer momento pelo seletor no topo da barra lateral.
 
-O Fiscal tem três controles, cada um com a sua planilha:
+O Fiscal tem quatro controles, cada um com a sua planilha:
 - **Parcelamentos** (`PARCELAMENTO.xlsx`)
 - **Fechamento fiscal** (`Fechamento Fiscal_V2.xlsx`)
 - **Obrigações acessórias** (`Controle de Declarações - 2025.xlsx`)
+- **Guias de ISS**: igual ao fechamento fiscal, mas para as guias de ISS (sem separar prestados e tomados). Na primeira vez, o botão **Montar a partir do Fechamento** cria a planilha com as mesmas colunas do fechamento e só as empresas que têm ISS (cole os nomes, códigos ou CNPJs, ou marque na lista).
 
 Para começar, a planilha foi importada uma vez (a área de importar agora fica escondida: as planilhas são fixas no site e cada mês é criado com **+ Novo mês**). Na importação, a planilha era baixada baixe do SharePoint (**Arquivo → Salvar como → Baixar uma cópia**) e arraste no quadro do controle. Todas as abas visíveis são lidas (as ocultas ficam de fora), e a versão nova vira a atual. As 20 últimas versões ficam no histórico. Também dá para **começar sem planilha** (o site cria a aba do mês com as colunas padrão).
 

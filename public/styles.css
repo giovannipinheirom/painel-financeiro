@@ -1755,3 +1755,16 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fsl:hover i{opacity:1}
 .fsvazio{height:8px}
 #fsTxt{width:100%;min-height:280px;max-height:55vh;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+
+/* fiscal: montar as guias de ISS a partir do fechamento */
+#fmCola{width:100%;font:inherit;font-size:13px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.fmfech{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px;margin-top:6px}
+.fmfech .fmi{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 6px;border-radius:6px;cursor:pointer}
+.fmfech .fmi:hover{background:var(--tint-cl)}
+.fmfech .fmi[hidden]{display:none}
+.fmfech .fmi small{color:var(--muted);font-variant-numeric:tabular-nums;min-width:34px}
+.fmfech .fmi input{accent-color:var(--tint);width:15px;height:15px;flex:none}
+.fmcont{font-size:12px;color:var(--muted)}
+.fmlinks{font-size:12px;margin-top:6px;color:var(--muted)}
+.fmlinks a{color:var(--tint)}
+#fisMC .fmq{width:100%;font:inherit;font-size:13px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}

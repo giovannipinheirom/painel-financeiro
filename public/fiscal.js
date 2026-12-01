@@ -7,6 +7,7 @@ const FIS_TIPOS = {
   parcelamento: { nome:'Parcelamentos', ic:'coin', cor:'#902884', desc:'Parcelamentos em andamento, parcelas pagas e em aberto.' },
   fechamento:   { nome:'Fechamento fiscal', ic:'check', cor:'#566BAF', desc:'Andamento do fechamento fiscal de cada empresa no mês.' },
   obrigacoes:   { nome:'Obrigações acessórias', ic:'doc', cor:'#0F7C86', desc:'Declarações e obrigações acessórias: o que foi entregue e o que falta.' },
+  iss:          { nome:'Guias de ISS', ic:'coin', cor:'#D9661F', desc:'Guias de ISS de cada empresa no mês: o que já foi enviado e o que falta.' },
 };
 const fs = { tipo:'', resumos:null, dados:{}, verId:{}, aba:{}, q:'', emp:'', resp:'', sv:'', cls:'', ocupado:false, salvando:0, erroSalvar:false, colf:{}, ord:null };
 const fisLimparFiltros = () => { fs.q=''; fs.emp=''; fs.resp=''; fs.sv=''; fs.cls=''; fs.colf={}; fs.ord=null; };
@@ -55,6 +56,8 @@ const FIS_PERFIL = {
       return 'pend'; }, // a apurar, apurado, conferido, verificar a empresa…
     vazio: () => '', // em branco = ainda não apurada (a célula fica vazia, como na planilha)
   },
+  // guias de ISS: mesma lógica do fechamento (status em branco = ainda não apurada)
+  get iss(){ return { ...FIS_PERFIL.fechamento, rot:{ ok:'Enviadas / sem movimento', pend:'Em andamento', atr:'Ocorrências', na:'Suspensas e outras' } }; },
   obrigacoes: {
     rot: { ok:'Entregues', pend:'Faltam entregar', atr:'Com problema', na:'Não se aplica' },
     // as declarações ficam entre a coluna de tributação e a de observações
@@ -76,6 +79,7 @@ const FIS_ROT_PADRAO = { ok:'Em dia / concluídos', pend:'Pendentes', atr:'Atras
 const FIS_OPCOES = {
   parcelamento: ['Enviado','Salvo','Emitido','Ocorrência','Encerrado'],
   fechamento:   ['Apurado','Conferido','Enviado','Sem Movimento','Ocorrência','Apuração Suspensa','Próxima Apuração','Não é nossa'],
+  iss:          ['Apurado','Conferido','Enviado','Sem Movimento','Ocorrência','Apuração Suspensa','Próxima Apuração','Não é nossa'],
   obrigacoes:   ['Dispensada','Sem I.E','Matriz','Simples','Ocorrência'],
 };
 // nomes que aparecem para escolher nas colunas Responsável e Conferência (além dos que já estão na planilha)
@@ -85,6 +89,7 @@ const fisColPessoa = h => /^(respons|confer)/.test(norm(h).trim());
 const FIS_COLS_NOVO = {
   parcelamento: ['Empresa','CNPJ','Responsável','Órgão','Modalidade','Parcela','Valor','Vencimento','Status','Observações'],
   fechamento:   ['Empresa','CNPJ','Responsável','Conferência','Tributação','Status','Observações'],
+  iss:          ['Empresa','CNPJ','Responsável','Conferência','Tributação','Status','Observações'],
   obrigacoes:   ['Empresa','CNPJ','Responsável','Tributação','DCTFWeb','EFD-Reinf','EFD Contribuições','SPED Fiscal','DeSTDA','Observações'],
 };
 
@@ -279,6 +284,8 @@ const FIS_DASH = {
     sub:{ ok:'parcelamentos já enviados', pend:'salvos, emitidos ou em branco', atr:'marcados como ocorrência', na:'pagam sozinhos, não precisa enviar' }, branco:'Em branco (a enviar)' },
   fechamento:   { un:'empresas', rot:{ ok:'Fechadas', pend:'Faltam fechar', atr:'Ocorrências', na:'Suspensas e outras' },
     sub:{ ok:'enviado ou sem movimento', pend:'em branco, apurado ou conferido', atr:'marcadas como ocorrência', na:'suspensa, próxima apuração, não é nossa' }, branco:'Em branco (não apurada)' },
+  iss:          { un:'empresas', rot:{ ok:'Guias enviadas', pend:'Faltam enviar', atr:'Ocorrências', na:'Suspensas e outras' },
+    sub:{ ok:'enviada ou sem movimento', pend:'em branco, apurada ou conferida', atr:'marcadas como ocorrência', na:'suspensa, próxima apuração, não é nossa' }, branco:'Em branco (não apurada)' },
   obrigacoes:   { un:'empresas', rot:{ ok:'Tudo entregue', pend:'Com obrigação pendente', atr:'Com problema', na:'Nada a entregar' },
     sub:{ ok:'empresas com todas as obrigações entregues', pend:'falta entregar pelo menos uma', atr:'alguma obrigação com erro ou multa', na:'tudo dispensado ou não se aplica' } },
 };
@@ -387,7 +394,7 @@ function fisDesenharTipo(){
     ul.append(li);
   });
   const v = fisVersao();
-  if(!v){ fisAbasLateral(); $('fisView').innerHTML = `<div class="empty"><b>Nenhuma planilha de ${esc(FIS_TIPOS[fs.tipo].nome.toLowerCase())} ainda</b>Comece a planilha aqui no site e vá criando os meses com “+ Novo mês”.<div style="margin-top:14px"><button type="button" class="btn" data-zero>Começar sem planilha</button></div></div>`; return; }
+  if(!v){ fisAbasLateral(); $('fisView').innerHTML = `<div class="empty"><b>Nenhuma planilha de ${esc(FIS_TIPOS[fs.tipo].nome.toLowerCase())} ainda</b>${fs.tipo==='iss' ? 'Monte a planilha com as empresas que têm ISS, pegando as colunas e os dados do Fechamento fiscal. Depois é só ir criando os meses com “+ Novo mês”.' : 'Comece a planilha aqui no site e vá criando os meses com “+ Novo mês”.'}<div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${fs.tipo==='iss' ? '<button type="button" class="btn primary" data-dofech>Montar a partir do Fechamento</button>' : ''}<button type="button" class="btn" data-zero>Começar sem planilha</button></div></div>`; return; }
   const abas = v.dados.abas, ai = fisAbaAtual(v);
   fisAbasLateral();
   const a = abas[ai], X = fisAnalisar(a, fs.tipo), R = X.rot, ed = fisPodeEditar();
@@ -1149,6 +1156,54 @@ async function fisBaixar(){
   });
   XLSX.writeFile(wb, `${FIS_TIPOS[fs.tipo].nome} ${fisHoje().replace(/\//g,'-')}.xlsx`);
 }
+// guias de ISS: monta a planilha com as empresas escolhidas do Fechamento fiscal (mesmas colunas, status em branco)
+async function fisMontarDoFechamento(){
+  const tipo = fs.tipo;
+  try{ if(!fs.resumos) await fisCarregarResumos(); if(fs.resumos.fechamento) await fisCarregarTipo('fechamento', true); }catch(e){ return falha(e); }
+  const D = fs.dados.fechamento, v = D && D.historico[0] && D.versoes.get(D.historico[0].id);
+  if(!v) return toast('O Fechamento fiscal ainda não tem planilha. Use “Começar sem planilha”.');
+  const src = v.dados.abas[fisAbaPadrao(v.dados.abas)], X = fisAnalisar(src, 'fechamento');
+  const rows = src.linhas.map((_,i)=>i).filter(i=>X.valida[i]);
+  const nome = i => (X.emp>=0 ? src.linhas[i][X.emp] : src.linhas[i].find(Boolean)) || '';
+  const cod = i => X.emp!==0 ? (src.linhas[i][0]||'') : '';
+  const html = `<label class="fld"><span>Cole os nomes ou códigos das empresas que têm ISS (um por linha) para marcar</span>
+      <textarea id="fmCola" rows="4" placeholder="Ex.:&#10;135&#10;INOVA COM VALOR&#10;Tecnomad"></textarea></label>
+    <div style="display:flex;gap:8px;align-items:center;margin:-4px 0 10px"><button type="button" class="btn sm" id="fmMarcar">Marcar as coladas</button><span class="fmcont" id="fmCont"></span></div>
+    <input class="fmq" id="fmQ" type="search" placeholder="Pesquisar na lista" autocomplete="off">
+    <div class="fml fmfech" id="fmLista">${rows.map(i=>`<label class="fmi"><input type="checkbox" data-i="${i}"> ${cod(i) ? `<small>${esc(cod(i))}</small> ` : ''}${esc(nome(i))}</label>`).join('')}</div>
+    <div class="fmlinks"><a href="#" id="fmTodas">marcar todas</a> · <a href="#" id="fmNenhuma">desmarcar todas</a></div>`;
+  const pr = fisModal('Montar as guias de ISS', `Empresas da aba ${src.nome} do Fechamento fiscal. As colunas são as mesmas; Status, datas e observações começam em branco.`, html, 'Criar planilha de ISS');
+  const box = $('fisMC'), cont = () => { $('fmCont').textContent = box.querySelectorAll('#fmLista input:checked').length+' marcada(s)'; };
+  cont();
+  box.addEventListener('change', cont);
+  $('fmQ').onkeydown = e => { if(e.key==='Enter') e.preventDefault(); }; // Enter na pesquisa não cria a planilha
+  $('fmQ').oninput = () => { const q = norm($('fmQ').value).trim(); box.querySelectorAll('#fmLista .fmi').forEach(l=>{ l.hidden = !!q && !norm(l.textContent).includes(q); }); };
+  $('fmTodas').onclick = e => { e.preventDefault(); box.querySelectorAll('#fmLista .fmi:not([hidden]) input').forEach(c=>c.checked = true); cont(); };
+  $('fmNenhuma').onclick = e => { e.preventDefault(); box.querySelectorAll('#fmLista input').forEach(c=>c.checked = false); cont(); };
+  $('fmMarcar').onclick = () => {
+    const ls = $('fmCola').value.split(/\r?\n|;/).map(x=>norm(x).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+    const achou = new Set();
+    box.querySelectorAll('#fmLista input').forEach(c=>{ const i = +c.dataset.i, n = norm(nome(i)).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+      // código ou CNPJ: igual a qualquer célula da linha (CNPJ só com os números)
+      const cels = new Set(src.linhas[i].flatMap(v=>{ const t = norm(v).trim(); return t ? [t, t.replace(/\D/g,'')] : []; }).filter(Boolean));
+      ls.forEach((x,j)=>{ if((/^\d[\d ]*$/.test(x) && (cels.has(x) || cels.has(x.replace(/\D/g,'')))) || (x.length>=3 && (n===x || n.includes(x)))){ c.checked = true; achou.add(j); } }); });
+    cont(); const falta = ls.filter((_,j)=>!achou.has(j));
+    toast(falta.length ? `Não achei: ${falta.slice(0,5).join(', ')}${falta.length>5?'…':''}` : 'Todas encontradas e marcadas');
+  };
+  if(!await pr) return;
+  const marc = [...box.querySelectorAll('#fmLista input:checked')].map(c=>+c.dataset.i);
+  if(!marc.length) return toast('Nenhuma empresa marcada.');
+  const obs = src.cab.map((h,i)=>/^observ|^data/.test(norm(h).trim()) ? i : -1).filter(i=>i>=0);
+  const linhas = marc.map(i=>{ const n = src.cab.map((_,c)=>src.linhas[i][c]||''); X.status.concat(obs).forEach(c=>{ n[c] = ''; }); return n; });
+  const titulo = src.titulo.length ? [ 'GUIAS DE ISS'+(fisMesDaAba(src.nome) ? ' - '+nomeMes(fisMesDaAba(src.nome)).toUpperCase() : '') ] : [];
+  const dados = { abas:[{ nome:src.nome, titulo, cab:src.cab.slice(), linhas }] };
+  try{
+    const r = await api('fiscal', { method:'POST', body:{ tipo, arquivo:'Montada a partir do Fechamento', resumo:fisResumo(dados, tipo), dados } });
+    fs.verId[tipo] = r.id; fs.aba[tipo] = null;
+    await Promise.all([fisCarregarTipo(tipo), fisCarregarResumos()]);
+    toast(`Guias de ISS: ${linhas.length} empresa(s)`);
+  }catch(e){ falha(e); }
+}
 async function fisComecarZero(){
   const tipo = fs.tipo;
   if(!await confirmar('Começar sem planilha?', `Cria uma planilha de ${FIS_TIPOS[tipo].nome.toLowerCase()} vazia, com a aba ${nomeMes(mesAtual())} e as colunas ${FIS_COLS_NOVO[tipo].join(', ')}. Dá para criar e renomear colunas depois.`, 'Criar')) return;
@@ -1178,6 +1233,7 @@ $('fisView').addEventListener('click', e=>{
   if(e.target.closest('[data-refazer]')) return fisDesfazer(true);
   if(e.target.closest('[data-baixar]')) return fisBaixar();
   if(e.target.closest('[data-zero]')) return fisComecarZero();
+  if(e.target.closest('[data-dofech]')) return fisMontarDoFechamento();
   const olho = e.target.closest('.fisolho'); if(olho) return fisAbrirSenhas(+olho.closest('tr').dataset.r);
   const del = e.target.closest('[data-del]'); if(del) return fisRemoverLinha(+del.closest('tr').dataset.r);
   const th = e.target.closest('.fistab th[data-c]'); if(th) return fisAbrirFiltro(th);
