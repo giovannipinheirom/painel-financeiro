@@ -1780,3 +1780,4 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .entchk{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);margin-right:6px;white-space:nowrap}
 
 .extcons{margin-top:8px;border-style:dashed}
+.fmfech .fmi.ja{color:var(--muted)} .fmfech .fmi em{font-style:normal;font-size:11px;color:var(--tint);margin-left:auto}

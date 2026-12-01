@@ -455,7 +455,7 @@ function fisDesenharTipo(){
         ${fisTemFiltro() ? '<button type="button" class="btn sm" id="fisLimpar">Limpar filtros</button>' : ''}
       </div>
       <div class="fisacoes">
-        ${ed ? bt('data-novalin', '+ Empresa', 'Adiciona uma empresa nesta aba') + bt('data-edaba', 'Colunas e aba', 'Renomear ou excluir a aba, criar ou apagar colunas') : ''}
+        ${ed ? bt('data-novalin', '+ Empresa', 'Adiciona uma empresa nesta aba') + (fs.tipo==='iss' ? bt('data-dofech', '+ Empresas do Fechamento', 'Escolhe na lista do Fechamento fiscal as empresas que têm ISS e acrescenta nesta aba') : '') + bt('data-edaba', 'Colunas e aba', 'Renomear ou excluir a aba, criar ou apagar colunas') : ''}
         ${ed ? bt('data-desfazer', '↶ Desfazer', 'Desfaz a última alteração (Ctrl+Z)') + bt('data-refazer', '↷ Refazer', 'Refaz o que foi desfeito (Ctrl+Y)') : ''}
         ${bt('data-log', 'Alterações', 'O que foi mudado aqui no site, por data')}
         ${bt('data-baixar', 'Baixar Excel', 'Baixa todas as abas numa planilha .xlsx')}
@@ -1163,6 +1163,10 @@ async function fisMontarDoFechamento(){
   const D = fs.dados.fechamento, v = D && D.historico[0] && D.versoes.get(D.historico[0].id);
   if(!v) return toast('O Fechamento fiscal ainda não tem planilha. Use “Começar sem planilha”.');
   const src = v.dados.abas[fisAbaPadrao(v.dados.abas)], X = fisAnalisar(src, 'fechamento');
+  // se as guias de ISS já existem, acrescenta na aba aberta (as que já estão nela aparecem marcadas e travadas)
+  const alvo = fisPodeEditar() ? fisAbaObj() : null, XA = alvo ? fisAnalisar(alvo, tipo) : null;
+  const ja = new Set(alvo ? alvo.linhas.filter((_,i)=>XA.valida[i]).map(l=>fisChaveEmp(alvo, XA, l)).filter(Boolean) : []);
+  const jaTem = i => ja.has(fisChaveEmp(src, X, src.linhas[i]));
   const rows = src.linhas.map((_,i)=>i).filter(i=>X.valida[i]);
   const nome = i => (X.emp>=0 ? src.linhas[i][X.emp] : src.linhas[i].find(Boolean)) || '';
   const cod = i => X.emp!==0 ? (src.linhas[i][0]||'') : '';
@@ -1170,20 +1174,22 @@ async function fisMontarDoFechamento(){
       <textarea id="fmCola" rows="4" placeholder="Ex.:&#10;135&#10;INOVA COM VALOR&#10;Tecnomad"></textarea></label>
     <div style="display:flex;gap:8px;align-items:center;margin:-4px 0 10px"><button type="button" class="btn sm" id="fmMarcar">Marcar as coladas</button><span class="fmcont" id="fmCont"></span></div>
     <input class="fmq" id="fmQ" type="search" placeholder="Pesquisar na lista" autocomplete="off">
-    <div class="fml fmfech" id="fmLista">${rows.map(i=>`<label class="fmi"><input type="checkbox" data-i="${i}"> ${cod(i) ? `<small>${esc(cod(i))}</small> ` : ''}${esc(nome(i))}</label>`).join('')}</div>
+    <div class="fml fmfech" id="fmLista">${rows.map(i=>`<label class="fmi${jaTem(i)?' ja':''}"><input type="checkbox" data-i="${i}"${jaTem(i)?' checked disabled':''}> ${cod(i) ? `<small>${esc(cod(i))}</small> ` : ''}${esc(nome(i))}${jaTem(i)?' <em>já está</em>':''}</label>`).join('')}</div>
     <div class="fmlinks"><a href="#" id="fmTodas">marcar todas</a> · <a href="#" id="fmNenhuma">desmarcar todas</a></div>`;
-  const pr = fisModal('Montar as guias de ISS', `Empresas da aba ${src.nome} do Fechamento fiscal. As colunas são as mesmas; Status, datas e observações começam em branco.`, html, 'Criar planilha de ISS');
-  const box = $('fisMC'), cont = () => { $('fmCont').textContent = box.querySelectorAll('#fmLista input:checked').length+' marcada(s)'; };
+  const pr = alvo ? fisModal('Adicionar empresas do Fechamento', `Empresas da aba ${src.nome} do Fechamento fiscal. As marcadas entram no fim da aba ${alvo.nome} das guias de ISS, com Status, datas e observações em branco.`, html, 'Adicionar empresas')
+                  : fisModal('Montar as guias de ISS', `Empresas da aba ${src.nome} do Fechamento fiscal. As colunas são as mesmas; Status, datas e observações começam em branco.`, html, 'Criar planilha de ISS');
+  const box = $('fisMC'), cont = () => { $('fmCont').textContent = box.querySelectorAll('#fmLista input:checked:not(:disabled)').length+' marcada(s)'+(ja.size ? ` · ${ja.size} já estão nas guias` : ''); };
   cont();
   box.addEventListener('change', cont);
   $('fmQ').onkeydown = e => { if(e.key==='Enter') e.preventDefault(); }; // Enter na pesquisa não cria a planilha
   $('fmQ').oninput = () => { const q = norm($('fmQ').value).trim(); box.querySelectorAll('#fmLista .fmi').forEach(l=>{ l.hidden = !!q && !norm(l.textContent).includes(q); }); };
-  $('fmTodas').onclick = e => { e.preventDefault(); box.querySelectorAll('#fmLista .fmi:not([hidden]) input').forEach(c=>c.checked = true); cont(); };
-  $('fmNenhuma').onclick = e => { e.preventDefault(); box.querySelectorAll('#fmLista input').forEach(c=>c.checked = false); cont(); };
+  $('fmTodas').onclick = e => { e.preventDefault(); box.querySelectorAll('#fmLista .fmi:not([hidden]) input:not(:disabled)').forEach(c=>c.checked = true); cont(); };
+  $('fmNenhuma').onclick = e => { e.preventDefault(); box.querySelectorAll('#fmLista input:not(:disabled)').forEach(c=>c.checked = false); cont(); };
   $('fmMarcar').onclick = () => {
     const ls = $('fmCola').value.split(/\r?\n|;/).map(x=>norm(x).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
     const achou = new Set();
-    box.querySelectorAll('#fmLista input').forEach(c=>{ const i = +c.dataset.i, n = norm(nome(i)).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+    box.querySelectorAll('#fmLista input').forEach(c=>{ if(c.disabled){ const i = +c.dataset.i, n0 = norm(nome(i)).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); ls.forEach((x,j)=>{ if(x.length>=3 && n0.includes(x)) achou.add(j); }); return; }
+      const i = +c.dataset.i, n = norm(nome(i)).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
       // código ou CNPJ: igual a qualquer célula da linha (CNPJ só com os números)
       const cels = new Set(src.linhas[i].flatMap(v=>{ const t = norm(v).trim(); return t ? [t, t.replace(/\D/g,'')] : []; }).filter(Boolean));
       ls.forEach((x,j)=>{ if((/^\d[\d ]*$/.test(x) && (cels.has(x) || cels.has(x.replace(/\D/g,'')))) || (x.length>=3 && (n===x || n.includes(x)))){ c.checked = true; achou.add(j); } }); });
@@ -1191,9 +1197,15 @@ async function fisMontarDoFechamento(){
     toast(falta.length ? `Não achei: ${falta.slice(0,5).join(', ')}${falta.length>5?'…':''}` : 'Todas encontradas e marcadas');
   };
   if(!await pr) return;
-  const marc = [...box.querySelectorAll('#fmLista input:checked')].map(c=>+c.dataset.i);
-  if(!marc.length) return toast('Nenhuma empresa marcada.');
+  const marc = [...box.querySelectorAll('#fmLista input:checked:not(:disabled)')].map(c=>+c.dataset.i);
+  if(!marc.length) return toast('Nenhuma empresa nova marcada.');
   const obs = src.cab.map((h,i)=>/^observ|^data/.test(norm(h).trim()) ? i : -1).filter(i=>i>=0);
+  if(alvo){ // acrescenta na aba aberta, levando cada valor para a coluna de mesmo nome
+    const limpar = new Set(X.status.concat(obs)), mapa = alvo.cab.map(h=>{ const k = src.cab.findIndex(x=>norm(x).trim()===norm(h).trim()); return k<0 || limpar.has(k) ? -1 : k; });
+    const ops = marc.map(i=>({ t:'lin+', a:alvo.nome, linha:mapa.map(k=>k<0 ? '' : (src.linhas[i][k]||'')), rot:'Empresa adicionada do Fechamento · '+nome(i) }));
+    fisMudar(ops, ()=>{ if(fisTemFiltro()) fisLimparFiltros(); });
+    return toast(`${marc.length} empresa(s) adicionada(s) em ${alvo.nome}`);
+  }
   const linhas = marc.map(i=>{ const n = src.cab.map((_,c)=>src.linhas[i][c]||''); X.status.concat(obs).forEach(c=>{ n[c] = ''; }); return n; });
   const titulo = src.titulo.length ? [ 'GUIAS DE ISS'+(fisMesDaAba(src.nome) ? ' - '+nomeMes(fisMesDaAba(src.nome)).toUpperCase() : '') ] : [];
   const dados = { abas:[{ nome:src.nome, titulo, cab:src.cab.slice(), linhas }] };
