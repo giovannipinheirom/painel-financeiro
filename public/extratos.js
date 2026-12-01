@@ -272,7 +272,9 @@ function extMontarModelo(D){
   // carteira de clientes (colada pelo consultor)
   const cart = {}, hoje = hojeISO();
   for(const x of D.carteira){ const nome = extNomeBanco(x.b), t = norm(x.c), a = cart[nome] = cart[nome] || [0,0,0];
-    const k = /receb|pago|liquid|baixad|compens/.test(t) ? 0 : (/vencid|atras/.test(t) || (x.venc && x.venc < hoje)) ? 2 : 1; a[k] += x.v; }
+    // "A receber"/"a vencer" = em aberto; "Recebido", "Pago", "Liquidado", "Baixado" = recebido; "Atrasado"/"Vencido" ou data passada = vencido
+    const recebido = !/^a (receber|vencer)/.test(t) && /\b(recebid[oa]s?|pag[oa]s?|liquidad[oa]s?|baixad[oa]s?|compensad[oa]s?|quitad[oa]s?)\b/.test(t);
+    const k = recebido ? 0 : (/vencid|atras/.test(t) || (x.venc && x.venc < hoje)) ? 2 : 1; a[k] += x.v; }
   const base = { series:k=>S[k]||null, scalar:(k)=> k==='ultimo mes com lancamentos' ? ultimo : k==='mes selecionado dash' ? ultimo : null, cart, bancos:nb };
   const modelo = modeloDeGrades(dre, base, ano, extDataBR(ultData));
   return { modelo, P, ano, ultimo, ultData };
