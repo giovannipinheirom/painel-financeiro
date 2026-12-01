@@ -1578,8 +1578,8 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisfil select{background:var(--lg-bg-claro)}
 
 /* empresa: o painel aparece sozinho; cada ferramenta abre pela barra lateral */
-#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox,#fatBox){display:none!important}
-#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox,#fatBox):not(.ferr-on){display:none!important}
+#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox,#fatBox,#consBox){display:none!important}
+#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox,#fatBox,#consBox):not(.ferr-on){display:none!important}
 #v-emp[data-ferr] :is(#tbar,#empty,#report){display:none!important}
 .sbi.on{background:var(--tint-cl);color:var(--tint);font-weight:600}
 
@@ -1830,3 +1830,19 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fvn b{color:var(--ink);font-size:13px}
 :root[data-theme="dark"] .fvc.atr .fvd span,:root[data-theme="dark"] .fvc.hoje .fvd span,:root[data-theme="dark"] .fvp.alerta .fvpt{color:#ff8a80}
 :root[data-theme="dark"] .fvc.pend .fvd span{color:#ffc069}
+
+/* consolidado */
+#consTxt{min-height:120px}
+.consres{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.consres div{background:var(--fill);border-radius:12px;padding:8px 10px}
+.consres span{display:block;font-size:11.5px;color:var(--muted)}
+.consres b{font-size:15px;font-variant-numeric:tabular-nums}
+.consok{color:var(--pos);font-weight:600}.consnok{color:var(--neg);font-weight:600}
+.constab{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.constab td.e{color:var(--pos)}.constab td.s{color:var(--neg)}
+@media (max-width:700px){ .consres{grid-template-columns:repeat(2,1fr)} }
+
+.conscola{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;cursor:pointer;display:flex;flex-direction:column;gap:4px;outline:none;transition:border-color .2s,background .2s}
+.conscola b{font-size:15px}.conscola span{font-size:12.5px;color:var(--muted)}
+.conscola:hover,.conscola:focus{border-color:var(--tint);background:var(--tint-cl)}
+.conscola.ok{border-style:solid;border-color:var(--pos)}

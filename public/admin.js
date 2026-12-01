@@ -599,6 +599,7 @@ function desenharLateral(){
     document.querySelector('[data-ir="extBox"]').hidden = !st.emp.extratos;
     document.querySelector('[data-ir="cartBox"]').hidden = !st.emp.extratos;
     document.querySelector('[data-ir="fatBox"]').hidden = !st.emp.extratos;
+    document.querySelector('[data-ir="consBox"]').hidden = !st.emp.extratos;
   }
 }
 
