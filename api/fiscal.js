@@ -62,6 +62,12 @@ function aplicar(d, o) {
     const [l] = a.linhas.splice(r, 1);
     return { aba: a.nome, de: l.filter(Boolean).slice(0, 3).join(' · '), para: '' };
   }
+  if (t === 'venc') { // guias de ISS: dia de vencimento de cada município (vale para a planilha toda)
+    const m = o.mapa && typeof o.mapa === 'object' && !Array.isArray(o.mapa) ? o.mapa : {}, out = {};
+    for (const k of Object.keys(m).slice(0, 1000)) { const dia = Number(m[k]); if (Number.isInteger(dia) && dia >= 1 && dia <= 31) out[texto(k, 120)] = dia; }
+    d.venc = out; d.vencUtil = !!o.util;
+    return { aba: '', de: '', para: `${Object.keys(out).length} município(s)` };
+  }
   if (t === 'ord') { // classifica as linhas (como o Classificar do Excel): recebe a nova ordem das linhas
     const a = acharAba(d, o.a), n = a.linhas.length, ord = o.ordem;
     if (!Array.isArray(ord) || ord.length !== n || new Set(ord).size !== n || ord.some(i => !Number.isInteger(i) || i < 0 || i >= n)) throw new HttpError(409, MUDOU);

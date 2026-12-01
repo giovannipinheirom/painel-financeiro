@@ -431,6 +431,9 @@ function fisDesenharTipo(){
     if(j>=0 && X.valida[r]){ const c = X.cel[r][j]; if(c){ const txt = v ? (X.P && fs.tipo==='obrigacoes' && c==='ok' && fisData(v) ? '✓ '+v : v) : X.vazio(l);
         if(txt) return `<td data-c="${i}"><span class="fisst ${c}${v?'':' vazio'}">${esc(txt)}</span></td>`; } }
     if(v && fisColPessoa(a.cab[i])) return `<td data-c="${i}"><span class="fisst pes">${esc(v)}</span></td>`;
+    if(fs.tipo==='iss' && i===fisColVenc(a) && fisData(v) && X.valida[r] && X.cls[r]!=='ok' && X.cls[r]!=='na'){
+      const dias = Math.round((new Date(fisData(v)+'T12:00') - new Date(hojeISO()+'T12:00'))/864e5);
+      if(dias<=3) return `<td data-c="${i}"><span class="fisst ${dias<0?'atr':'pend'}" title="${dias<0?'Venceu e a guia não foi enviada':'Vence em '+dias+' dia(s)'}">${esc(v)} · ${dias<0?'vencida':dias===0?'vence hoje':'faltam '+dias+'d'}</span></td>`; }
     return `<td data-c="${i}" class="${X.money.includes(i)||(v && !isNaN(fisNum(v)) && v.length<12)?'num':''}${i===X.emp?' emp':''}" title="${v.length>40?esc(v):''}">${esc(v)}</td>`;
   };
   // a tabela é redesenhada a cada alteração: guarda a rolagem para não pular de lugar
@@ -455,7 +458,7 @@ function fisDesenharTipo(){
         ${fisTemFiltro() ? '<button type="button" class="btn sm" id="fisLimpar">Limpar filtros</button>' : ''}
       </div>
       <div class="fisacoes">
-        ${ed ? bt('data-novalin', '+ Empresa', 'Adiciona uma empresa nesta aba') + (fs.tipo==='iss' ? bt('data-dofech', '+ Empresas do Fechamento', 'Escolhe na lista do Fechamento fiscal as empresas que têm ISS e acrescenta nesta aba') : '') + bt('data-edaba', 'Colunas e aba', 'Renomear ou excluir a aba, criar ou apagar colunas') : ''}
+        ${ed ? bt('data-novalin', '+ Empresa', 'Adiciona uma empresa nesta aba') + (fs.tipo==='iss' ? bt('data-dofech', '+ Empresas do Fechamento', 'Escolhe na lista do Fechamento fiscal as empresas que têm ISS e acrescenta nesta aba') + bt('data-venc', 'Vencimentos', 'Dia de vencimento do ISS de cada município; preenche a data de cada empresa') : '') + bt('data-edaba', 'Colunas e aba', 'Renomear ou excluir a aba, criar ou apagar colunas') : ''}
         ${ed ? bt('data-desfazer', '↶ Desfazer', 'Desfaz a última alteração (Ctrl+Z)') + bt('data-refazer', '↷ Refazer', 'Refaz o que foi desfeito (Ctrl+Y)') : ''}
         ${bt('data-log', 'Alterações', 'O que foi mudado aqui no site, por data')}
         ${bt('data-baixar', 'Baixar Excel', 'Baixa todas as abas numa planilha .xlsx')}
@@ -594,6 +597,7 @@ window.addEventListener('beforeunload', e=>{ if(fs.salvando){ e.preventDefault()
 // mesmas regras do servidor (api/fiscal.js), para a tela mudar sem esperar a resposta
 function fisAplicar(d, o){
   const aba = n => { const a = d.abas.find(x=>x.nome===n); if(!a) throw new Error(`A aba "${n}" não existe mais.`); return a; };
+  if(o.t==='venc'){ d.venc = { ...o.mapa }; d.vencUtil = !!o.util; return; }
   const a = o.t==='aba+' ? null : aba(o.a);
   if(o.t==='cel'){ const l=a.linhas[o.r]; while(l.length<a.cab.length) l.push(''); l[o.c]=o.para; }
   else if(o.t==='lin+') a.linhas.splice(o.pos==null ? a.linhas.length : o.pos, 0, a.cab.map((_,i)=>String(o.linha[i]==null ? '' : o.linha[i])));
@@ -610,6 +614,7 @@ function fisAplicar(d, o){
 /* ---------- desfazer / refazer (Ctrl+Z / Ctrl+Y) ----------
    cada alteração guarda as operações que a desfazem; desfazer também é uma alteração salva normalmente */
 function fisInverso(d, o){
+  if(o.t==='venc') return { t:'venc', mapa:{ ...(d.venc||{}) }, util:!!d.vencUtil, rot:'Desfeito · '+String(o.rot||'').replace(/^(Desfeito|Refeito) · /,'') };
   const a = o.t==='aba+' ? null : d.abas.find(x=>x.nome===o.a); if(o.t!=='aba+' && !a) return null;
   const rot = 'Desfeito · '+String(o.rot||'').replace(/^(Desfeito|Refeito) · /,'');
   if(o.t==='cel'){ const l = a.linhas[o.r]; if(!l) return null; const depois = l.slice(); while(depois.length<a.cab.length) depois.push(''); depois[o.c] = o.para;
@@ -1028,6 +1033,7 @@ async function fisNovoMes(){
     if(obs) obsCols.forEach(i=>{ n[i]=''; });
     return n; });
   const sm = fisMesDaAba(src.nome), nm = fisMesDaAba(nome);
+  if(fs.tipo==='iss') fisPreencherVenc(v.dados, src.cab, linhas, nm);
   const titulo = src.titulo.map(t=> sm && nm ? (fisTrocarMes(t, sm, nm) || t) : t);
   fisMudar([{ t:'aba+', a:nome, titulo, cab:src.cab.slice(), linhas, rot:'Aba criada a partir de '+src.nome }], ()=>{ fs.aba[fs.tipo] = nome; fisLimparFiltros(); });
   toast(`Aba ${nome} criada com ${linhas.length} empresa(s)`);
@@ -1234,6 +1240,55 @@ async function fisMontarDoFechamento(){
     toast(`Guias de ISS: ${linhas.length} empresa(s)`);
   }catch(e){ falha(e); }
 }
+/* ---------- guias de ISS: vencimento por município ---------- */
+// confirmado na prefeitura: São Paulo (capital) vence no dia 10 do mês seguinte. Os outros, o escritório preenche.
+const FIS_VENC_PADRAO = { 'sao paulo':10 };
+const fisColMun = a => a.cab.findIndex(h=>/^munic/.test(norm(h).trim()));
+const fisColVenc = a => a.cab.findIndex(h=>/^venc/.test(norm(h).trim()));
+const fisMunChave = v => norm(v).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim().replace(/ sp$/,'');
+// data de vencimento da guia: o dia do município no mês seguinte à competência (aba)
+function fisDataVenc(dia, comp, util){
+  const prox = mesMais(comp, 1), [y,m] = prox.split('-').map(Number), ult = new Date(y, m, 0).getDate();
+  const d = new Date(y, m-1, Math.min(dia, ult));
+  if(util){ while(d.getDay()===0 || d.getDay()===6) d.setDate(d.getDate()+1); } // sábado/domingo → segunda
+  return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
+}
+// preenche a coluna Vencimento das linhas (usado no Novo mês)
+function fisPreencherVenc(dados, cab, linhas, comp){
+  const mapa = dados.venc; if(!mapa || !comp) return;
+  const mc = cab.findIndex(h=>/^munic/.test(norm(h).trim())), vc = cab.findIndex(h=>/^venc/.test(norm(h).trim()));
+  if(mc<0 || vc<0) return;
+  linhas.forEach(l=>{ const dia = mapa[fisMunChave(l[mc])]; l[vc] = dia ? fisDataVenc(dia, comp, dados.vencUtil!==false) : ''; });
+}
+async function fisVencimentos(){
+  const v = fisVersao(), a = fisAbaObj(); if(!v || !a) return;
+  const mc = fisColMun(a);
+  if(mc<0) return toast('Esta aba não tem coluna de Município. Crie uma em “Colunas e aba”.');
+  const X = fisAnalisar(a, fs.tipo), cont = new Map();
+  a.linhas.forEach((l,i)=>{ if(!X.valida[i]) return; const k = fisMunChave(l[mc]); if(!k) return; const g = cont.get(k) || { nome:l[mc], n:0 }; g.n++; cont.set(k, g); });
+  const mapa = v.dados.venc || {}, util = v.dados.vencUtil!==false;
+  const lista = [...cont.entries()].sort((p,q)=>q[1].n-p[1].n || p[0].localeCompare(q[0]));
+  const comp = fisMesDaAba(a.nome) || mesAtual();
+  const html = `<div class="fvlista">${lista.map(([k,g])=>{ const dia = mapa[k] || FIS_VENC_PADRAO[k] || '';
+      return `<label class="fvi"><span>${esc(g.nome)} <small>${g.n} empresa(s)</small></span><input type="number" min="1" max="31" data-k="${esc(k)}" value="${dia}" placeholder="dia"></label>`; }).join('') || '<div class="nodata">Nenhum município preenchido na coluna.</div>'}</div>
+    <label class="chk"><input type="checkbox" id="fvUtil"${util?' checked':''}><span>Se cair em sábado ou domingo, passar para segunda<small>Feriados não são considerados: confira nos meses com feriado.</small></span></label>
+    <label class="chk"><input type="checkbox" id="fvAgora" checked><span>Preencher agora a coluna Vencimento da aba ${esc(a.nome)}<small>Competência ${esc(nomeMes(comp))}: vencimento em ${esc(nomeMes(mesMais(comp,1)))}. Nos próximos meses, o “+ Novo mês” já calcula sozinho.</small></span></label>
+    <small class="hint">Confirmado no site da prefeitura: São Paulo (capital) vence no dia 10 do mês seguinte. Os outros municípios: preencha o dia conforme a prefeitura (fica guardado para os próximos meses).</small>`;
+  if(!await fisModal('Vencimentos do ISS', 'Dia de vencimento da guia em cada município (no mês seguinte à competência).', html, 'Salvar')) return;
+  const novo = {}; $('fisMC').querySelectorAll('[data-k]').forEach(i=>{ const d = parseInt(i.value, 10); if(d>=1 && d<=31) novo[i.dataset.k] = d; });
+  Object.keys(mapa).forEach(k=>{ if(!cont.has(k)) novo[k] = mapa[k]; }); // mantém municípios de outras abas
+  const u = fisVal('#fvUtil'), agora = fisVal('#fvAgora');
+  const ops = [{ t:'venc', mapa:novo, util:u, rot:'Vencimentos do ISS por município' }];
+  let vc = fisColVenc(a);
+  if(agora && vc<0){ ops.push({ t:'col+', a:a.nome, pos:mc+1, nome:'Vencimento', rot:'Coluna criada' }); vc = mc+1; }
+  fisMudar(ops);
+  if(!agora) return toast('Vencimentos salvos');
+  const a2 = fisAbaObj(), X2 = fisAnalisar(a2, fs.tipo), mc2 = fisColMun(a2), vc2 = fisColVenc(a2);
+  const cels = []; a2.linhas.forEach((l,r)=>{ if(!X2.valida[r]) return; const dia = novo[fisMunChave(l[mc2])]; if(dia) cels.push({ r, c:vc2, para:fisDataVenc(dia, comp, u) }); });
+  fisSalvarVarias(a2.nome, cels);
+  const sem = a2.linhas.filter((l,r)=>X2.valida[r] && !novo[fisMunChave(l[mc2])]).length;
+  toast(`Vencimento preenchido em ${cels.length} empresa(s)`+(sem ? ` · ${sem} sem dia cadastrado para o município` : ''));
+}
 async function fisComecarZero(){
   const tipo = fs.tipo;
   if(!await confirmar('Começar sem planilha?', `Cria uma planilha de ${FIS_TIPOS[tipo].nome.toLowerCase()} vazia, com a aba ${nomeMes(mesAtual())} e as colunas ${FIS_COLS_NOVO[tipo].join(', ')}. Dá para criar e renomear colunas depois.`, 'Criar')) return;
@@ -1264,6 +1319,7 @@ $('fisView').addEventListener('click', e=>{
   if(e.target.closest('[data-baixar]')) return fisBaixar();
   if(e.target.closest('[data-zero]')) return fisComecarZero();
   if(e.target.closest('[data-dofech]')) return fisMontarDoFechamento();
+  if(e.target.closest('[data-venc]')) return fisVencimentos();
   const olho = e.target.closest('.fisolho'); if(olho) return fisAbrirSenhas(+olho.closest('tr').dataset.r);
   const del = e.target.closest('[data-del]'); if(del) return fisRemoverLinha(+del.closest('tr').dataset.r);
   const th = e.target.closest('.fistab th[data-c]'); if(th) return fisAbrirFiltro(th);

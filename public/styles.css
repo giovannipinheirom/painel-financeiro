@@ -1788,3 +1788,11 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fistab thead th{position:relative;z-index:3;background:var(--bg)}
 .fisscroll.cabfixo thead th{box-shadow:0 1px 0 var(--line),0 6px 12px -8px rgba(0,0,0,.25)}
 /*escuro*/:where(:root[data-theme="dark"]) .fisscroll.cabfixo thead th{box-shadow:0 1px 0 var(--line),0 6px 12px -8px rgba(0,0,0,0.5)}
+
+/* guias de ISS: vencimentos por município */
+.fvlista{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
+.fvi{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;font-size:13px}
+.fvi:hover{background:var(--tint-cl)}
+.fvi span{flex:1;min-width:0}
+.fvi small{color:var(--muted);margin-left:4px}
+.fvi input{width:74px;font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center}
