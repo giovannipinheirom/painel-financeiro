@@ -183,7 +183,11 @@
       <div class="cbh"><h3>Consolidado</h3><span class="cbs">aplicações: saldo, aplicações, resgates, rendimentos e encargos</span></div>
       <div class="extcart">
         <label>Formato <select id="consFmt"><option value="sicredi">Colar Excel (Sicredi)</option></select></label>
-        <textarea id="consTxt" placeholder="Cole aqui as linhas copiadas do Excel do consolidado: data · movimento · valor&#10;31/10/2026	Saldo Anterior	124.169,41&#10;03/11/2026	Resgates	19.835,55&#10;…&#10;01/12/2026	Saldo Atual	146.775,76"></textarea>
+        <div class="conscola" id="consCola" tabindex="0" role="button" aria-label="Colar do Excel">
+          <b>Clique aqui e cole (Ctrl+V)</b>
+          <span>No Excel, selecione as linhas do consolidado (da linha "Saldo Anterior" até "Saldo Atual"), copie com Ctrl+C e cole aqui. Não precisa enviar a planilha.</span>
+        </div>
+        <textarea id="consTxt" hidden></textarea>
         <div id="consPrev"></div>
         <div class="mact" style="margin-top:8px"><small class="hint" id="consInfo" style="margin:0 auto 0 0"></small><button class="btn sm primary" id="bConsSalvar" type="button" disabled>Salvar no painel</button></div>
         <small class="hint">O saldo da aplicação Sicredi passa a seguir o consolidado dia a dia, e o rendimento líquido (rendimentos − IRRF − IOF) de cada mês entra em "Rendimentos das aplicações" no Faturamento. O painel é atualizado sozinho.</small>

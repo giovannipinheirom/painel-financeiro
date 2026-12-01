@@ -1055,10 +1055,13 @@ function consLerSicredi(txt){
   let anterior = null, atual = null;
   for(const bruta of String(txt||'').split(/\r?\n/)){
     const l = bruta.trim(); if(!l) continue;
-    const c = l.split(/\t|;|\s{2,}/).map(x=>x.trim()).filter(Boolean);
-    const d = extData(c[0]); const v = extNum(c[c.length-1]);
-    if(!d || isNaN(v) || c.length < 3){ if(!/^data\b/i.test(l)) erros.push(l); continue; }
-    const mov = c.slice(1, -1).join(' '), n = norm(mov);
+    const c = l.split(/\t|;|\s{2,}/).map(x=>x.trim().replace(/^R\$\s*/,'')).filter(Boolean);
+    const iD = c.findIndex(x=>extData(x)); const d = iD>=0 ? extData(c[iD]) : null;
+    const nums = c.map((x,i)=>i!==iD && /^[-+(]?\s*[\d.]+,\d{1,2}\)?\s*[DC]?$/i.test(x) ? i : -1).filter(i=>i>=0);
+    const iV = nums.length ? nums[0] : -1; const v = iV>=0 ? extNum(c[iV].replace(/[()DC\s]/gi,'')) : NaN;
+    const mov = c.filter((_,i)=>i!==iD && i!==iV && !nums.includes(i)).join(' ');
+    if(!d || isNaN(v) || !mov){ if(!/^data\b/i.test(l)) erros.push(l); continue; }
+    const n = norm(mov);
     if(n.startsWith('saldo anterior')){ anterior = { d, v }; continue; }
     if(n.startsWith('saldo atual') || n.startsWith('saldo final')){ atual = { d, v }; continue; }
     const tipo = n.startsWith('resgate') ? 'resgate' : n.startsWith('aplica') ? 'aplicacao' : n.startsWith('rendimento') ? 'rendimento'
@@ -1096,7 +1099,14 @@ function consMostrar(){
   CONS = { ...R, rows, tot, calc };
   $('bConsSalvar').disabled = !R.anterior;
 }
-$('consTxt').addEventListener('input', consMostrar);
+// colar do Excel: o usuário copia as células e cola na área (Ctrl+V); o texto vem separado por tabulação
+$('consCola').addEventListener('click', ()=>$('consCola').focus());
+$('consCola').addEventListener('paste', e=>{ e.preventDefault(); const t = (e.clipboardData || window.clipboardData).getData('text/plain');
+  $('consTxt').value = t; consMostrar(); const ok = !!CONS;
+  $('consCola').classList.toggle('ok', ok);
+  $('consCola').querySelector('b').textContent = ok ? `Colado: ${CONS.rows.length} movimento(s). Para trocar, cole de novo.` : 'Não reconheci o que foi colado. Copie as linhas do consolidado e cole de novo.'; });
+document.addEventListener('paste', e=>{ const box = $('consBox'); if(!box || !box.classList.contains('ferr-on') || e.target.closest('input,textarea,[contenteditable]') || e.target===$('consCola')) return;
+  $('consCola').focus(); $('consCola').dispatchEvent(new ClipboardEvent('paste', { clipboardData: e.clipboardData })); e.preventDefault(); });
 $('bConsSalvar').onclick = async () => {
   if(!CONS || !st.ext) return; const R = CONS, conta = 'sicredi_aplic';
   // saldo da aplicação dia a dia (o do fim de cada dia com movimento), mais o anterior e o atual
@@ -1120,7 +1130,7 @@ $('bConsSalvar').onclick = async () => {
     }
     D.saldos = D.saldos.filter(s=>!(s.conta===conta && porDia.has(s.d))).concat(saldos);
     toast(`Consolidado salvo: ${saldos.length} saldo(s) da aplicação Sicredi e rendimento de ${Object.keys(porMes).length} mês(es)`);
-    $('consTxt').value = ''; consMostrar();
+    $('consTxt').value = ''; consMostrar(); $('consCola').classList.remove('ok'); $('consCola').querySelector('b').textContent = 'Clique aqui e cole (Ctrl+V)';
     await carregarExtratos(); await extGerarPainel(true);
   }catch(err){ falha(err); $('bConsSalvar').disabled = false; }
 };
