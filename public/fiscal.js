@@ -472,7 +472,7 @@ function fisDesenharTipo(){
   const barra = $('fisView').querySelector('.fisabas'), on = barra && barra.querySelector('.on');
   if(on) barra.scrollLeft = on.offsetLeft - barra.clientWidth/2 + on.offsetWidth/2;
   // a célula selecionada continua marcada depois de redesenhar
-  fisPintarSel();
+  fisPintarSel(); fisFixarCab();
 }
 function fisAbasLateral(){
   const box = $('sbFisAbas'), v = fs.tipo ? fisVersao() : null;
@@ -795,8 +795,26 @@ function fisRolar(td){
   const th = sc.querySelector('thead'), hh = th ? th.offsetHeight : 0, t = td.getBoundingClientRect(), s = sc.getBoundingClientRect();
   if(t.top < s.top+hh) sc.scrollTop -= s.top+hh - t.top; else if(t.bottom > s.bottom) sc.scrollTop += t.bottom - s.bottom;
   if(t.left < s.left) sc.scrollLeft -= s.left - t.left; else if(t.right > s.right) sc.scrollLeft += t.right - s.right;
-  const t2 = td.getBoundingClientRect(); if(t2.top < 60) scrollBy(0, t2.top-80); else if(t2.bottom > innerHeight) scrollBy(0, t2.bottom-innerHeight+20);
+  // a tabela não rola por dentro (só a página): desconta a barra do topo e a linha de títulos fixa
+  const topo = fisTopo() + hh, t2 = td.getBoundingClientRect();
+  if(t2.top < topo+4) scrollBy(0, t2.top-topo-8); else if(t2.bottom > innerHeight-4) scrollBy(0, t2.bottom-innerHeight+24);
 }
+// altura da barra fixa do topo do site
+const fisTopo = () => { const el = document.querySelector('.top'); const r = el ? el.getBoundingClientRect() : null; return r && r.bottom>0 ? r.bottom : 0; };
+// linha de títulos fixa no topo enquanto a página rola (como "congelar painéis" no Excel)
+function fisFixarCab(){
+  const sc = $('fisView') && $('fisView').querySelector('.fisscroll'); if(!sc || $('v-fiscal').hidden) return;
+  const ths = sc.querySelectorAll('thead th'); if(!ths.length) return;
+  const r = sc.getBoundingClientRect(), hh = ths[0].offsetHeight;
+  // o site tem zoom de 90% em telas grandes: as medidas da tela vêm com zoom, o deslocamento é aplicado sem
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const off = Math.max(0, Math.min(fisTopo() - r.top, r.height - ths[0].getBoundingClientRect().height*2)) / z;
+  const tr = off ? `translateY(${off}px)` : '';
+  ths.forEach(th=>{ if(th.style.transform!==tr) th.style.transform = tr; });
+  sc.classList.toggle('cabfixo', !!off);
+}
+addEventListener('scroll', fisFixarCab, { passive:true });
+addEventListener('resize', fisFixarCab);
 // fs.sel = célula ativa (onde a seleção começou); fs.selFim = a outra ponta, quando há várias células selecionadas
 function fisSel(r, c, rolar=true, estender=false){
   if(estender && fisSelOk()) fs.selFim = { r, c };

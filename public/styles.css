@@ -1781,3 +1781,10 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 
 .extcons{margin-top:8px;border-style:dashed}
 .fmfech .fmi.ja{color:var(--muted)} .fmfech .fmi em{font-style:normal;font-size:11px;color:var(--tint);margin-left:auto}
+
+/* fiscal: a tabela mostra todas as empresas e quem rola é a página (sem barra de rolagem dentro do quadro);
+   a linha de títulos acompanha a rolagem (fisFixarCab) */
+.fisscroll{max-height:none!important;overflow-x:auto;overflow-y:hidden}
+.fistab thead th{position:relative;z-index:3;background:var(--bg)}
+.fisscroll.cabfixo thead th{box-shadow:0 1px 0 var(--line),0 6px 12px -8px rgba(0,0,0,.25)}
+/*escuro*/:where(:root[data-theme="dark"]) .fisscroll.cabfixo thead th{box-shadow:0 1px 0 var(--line),0 6px 12px -8px rgba(0,0,0,0.5)}
