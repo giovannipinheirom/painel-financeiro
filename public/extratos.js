@@ -287,8 +287,8 @@ st.ext = null;
 const extApi = (acao, opts={}) => api(`extratos?empresa=${st.emp.id}${acao?'&acao='+acao:''}`, opts);
 async function carregarExtratos(){
   st.ext = null;
-  if(!st.emp || !st.emp.extratos){ $('extBox').hidden = true; $('cartBox').hidden = true; return; }
-  $('extBox').hidden = false; $('cartBox').hidden = false;
+  if(!st.emp || !st.emp.extratos){ $('extBox').hidden = true; $('cartBox').hidden = true; $('fatBox').hidden = true; return; }
+  $('extBox').hidden = false; $('cartBox').hidden = false; $('fatBox').hidden = false;
   try{ const d = await extApi(''); st.ext = { D:{ lanc:d.lanc, regras:d.regras, depara:d.depara, saldos:d.saldos, meses:d.meses, carteira:d.carteira, imports:d.imports||[], fmt:d.fmt||null } }; }
   catch(e){ falha(e); }
   desenharExtratos();

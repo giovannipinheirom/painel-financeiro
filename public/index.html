@@ -43,6 +43,7 @@
       <div class="sbh"><span id="sbEmpNome">Nesta empresa</span></div>
       <a class="sbi" href="#" data-ir="adminrow" data-ic="upload"><span>Planilha e histórico</span></a>
       <a class="sbi" href="#" data-ir="extBox" data-ic="bank"><span>Extratos bancários</span></a>
+      <a class="sbi" href="#" data-ir="fatBox" data-ic="chart"><span>Faturamento</span></a>
       <a class="sbi" href="#" data-ir="cartBox" data-ic="users"><span>Posição de clientes</span></a>
       <a class="sbi" href="#" data-ir="contasBox" data-ic="cal"><span>Contas a pagar</span></a>
       <a class="sbi" href="#" data-ir="contratosBox" data-ic="sign"><span>Contratos</span></a>
@@ -176,8 +177,12 @@
         <b>Consolidado</b><span id="extConsInfo">Arraste aqui o consolidado (ou clique para escolher). A importação dele ainda vai ser configurada.</span></div>
       <div id="extBancos" class="extbancos"></div>
       <div id="extPend"></div>
-      <div id="extMeses" hidden></div>
       <details class="extsec"><summary>Saldos iniciais das contas</summary><div id="extSaldos"></div></details>
+    </div>
+    <div class="ctrbox" id="fatBox" hidden>
+      <div class="cbh"><h3>Faturamento</h3><span class="cbs">faturamento bruto e rendimentos das aplicações, mês a mês</span></div>
+      <div id="extMeses"></div>
+      <small class="hint">O painel é atualizado sozinho a cada valor salvo. Ele abre no mês mais recente com lançamentos: lance o faturamento desse mês também.</small>
     </div>
     <div class="ctrbox" id="cartBox" hidden>
       <div class="cbh"><h3>Posição de clientes</h3><span class="cbs">títulos a receber por banco</span></div>

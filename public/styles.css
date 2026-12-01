@@ -1578,8 +1578,8 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 .fisfil select{background:var(--lg-bg-claro)}
 
 /* empresa: o painel aparece sozinho; cada ferramenta abre pela barra lateral */
-#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox){display:none!important}
-#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox):not(.ferr-on){display:none!important}
+#v-emp:not([data-ferr]) :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox,#fatBox){display:none!important}
+#v-emp[data-ferr] :is(#shareBox,#adminrow,#contasBox,#contratosBox,#repBox,#extBox,#cartBox,#fatBox):not(.ferr-on){display:none!important}
 #v-emp[data-ferr] :is(#tbar,#empty,#report){display:none!important}
 .sbi.on{background:var(--tint-cl);color:var(--tint);font-weight:600}
 
