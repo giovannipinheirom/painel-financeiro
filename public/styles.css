@@ -1899,3 +1899,22 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fvalm small{font-size:12px;color:var(--ink);opacity:.8;line-height:1.4}
 :root[data-theme="dark"] .fvald b,:root[data-theme="dark"] .fvald span{color:#ff8a80}
 .fvht .btn,:root[data-theme="dark"] .fvht .btn{background:#fff!important;color:#1d1d1f!important}
+
+/* guias de ISS: painel de vencimentos mais compacto */
+.fvp.grande{grid-template-columns:minmax(220px,.8fr) minmax(300px,1.4fr);gap:12px;padding:10px;margin-bottom:12px}
+.fvh{min-height:0;padding:10px 12px;gap:10px;border-radius:12px}
+.fvhi{width:34px;height:34px;border-radius:10px}
+.fvhi svg{width:19px;height:19px}
+.fvht{gap:2px}
+.fvht b{font-size:17px}
+.fvht span{font-size:12px}
+.fvht .btn{margin-top:4px;padding:4px 10px;font-size:11.5px}
+.fvcalt{font-size:12px;margin-bottom:3px}
+.fvsem,.fvdias{gap:3px}
+.fvsem span{font-size:10px}
+.fvk{min-height:24px;padding:2px 4px;border-radius:6px;flex-direction:row;align-items:center;gap:4px}
+.fvk i{font-size:10.5px}
+.fvk span{font-size:9.5px;flex:1}
+.fvk em{font-size:9.5px;white-space:nowrap}
+.fvk.tem span{display:none}
+.fvp.curto .fvh{padding:8px 12px}
