@@ -22,12 +22,12 @@ async function contasDoMes(sql, e, mes) {
     // parcelas de contratos entram sozinhas no calendário
     const ps = await sql`select * from (
         select p.id, c.nome, p.valor::float8 as valor, to_char(p.vencimento, 'YYYY-MM-DD') as vencimento, p.vencimento as v,
-               row_number() over (partition by p.contrato_id order by p.vencimento, p.id) as n,
-               count(*) over (partition by p.contrato_id) as tot
+               row_number() over (partition by p.contrato_id, p.entrada order by p.vencimento, p.id) as n, p.entrada,
+               count(*) over (partition by p.contrato_id, p.entrada) as tot
           from contrato_parcelas p join contratos c on c.id = p.contrato_id
          where c.empresa_id = ${e.id}) x
        where v >= ${ini}::date and v < (${ini}::date + interval '1 month')`;
-    for (const p of ps) itens.push({ id: p.id, recebedor: `${p.nome} · parcela ${p.n}/${p.tot}`, valor: p.valor, vencimento: p.vencimento, tipo: 'contrato' });
+    for (const p of ps) itens.push({ id: p.id, recebedor: `${p.nome} · ${p.entrada ? 'entrada' : 'parcela'} ${p.n}/${p.tot}`, valor: p.valor, vencimento: p.vencimento, tipo: 'contrato' });
   }
   return { mes, itens };
 }
@@ -53,7 +53,7 @@ async function dados(sql, e, rel, mes) {
     empresa: { nome: e.nome, cnpj: e.cnpj, logo: e.logo || null, posicao: e.posicao_clientes },
     contas,
     repasses,
-    contratos: contratos ? contratos.map(c => ({ nome: c.nome, parcelas: c.parcelas.map(p => ({ vencimento: p.vencimento, valor: p.valor })) })) : null,
+    contratos: contratos ? contratos.map(c => ({ nome: c.nome, parcelas: c.parcelas.map(p => ({ vencimento: p.vencimento, valor: p.valor, ...(p.entrada ? { entrada: true } : {}) })) })) : null,
     versoes: versoes.map(v => ({ id: v.id, arquivo: v.arquivo, enviadoEm: v.enviado_em, ano: v.ano, ultimo: v.ultimo })),
     relatorio,
   };

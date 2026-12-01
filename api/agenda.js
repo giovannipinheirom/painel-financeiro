@@ -19,7 +19,7 @@ export default rota(async (req, res) => {
          order by c.vencimento limit 5000`,
     sql`select * from (
           select p.id, c.empresa_id as e, c.nome, p.valor::float8 as valor, to_char(p.vencimento, 'YYYY-MM-DD') as vencimento, p.vencimento as v,
-                 row_number() over (partition by p.contrato_id order by p.vencimento, p.id) as n, count(*) over (partition by p.contrato_id) as tot
+                 row_number() over (partition by p.contrato_id, p.entrada order by p.vencimento, p.id) as n, p.entrada, count(*) over (partition by p.contrato_id, p.entrada) as tot
             from contrato_parcelas p join contratos c on c.id = p.contrato_id join empresas e on e.id = c.empresa_id
            where e.contratos) x
          where v >= ${ini}::date and v < (${ini}::date + interval '1 month') limit 5000`,
@@ -33,7 +33,7 @@ export default rota(async (req, res) => {
     mes,
     empresas: empresas.map(e => ({ id: e.id, nome: e.nome, cor: e.cor, prazo: e.prazo || 10 })),
     contas,
-    parcelas: parcelas.map(p => ({ id: p.id, e: p.e, recebedor: `${p.nome} · parcela ${p.n}/${p.tot}`, valor: p.valor, vencimento: p.vencimento, tipo: 'contrato' })),
+    parcelas: parcelas.map(p => ({ id: p.id, e: p.e, recebedor: `${p.nome} · ${p.entrada ? 'entrada' : 'parcela'} ${p.n}/${p.tot}`, valor: p.valor, vencimento: p.vencimento, tipo: 'contrato' })),
     repasses,
   });
 });

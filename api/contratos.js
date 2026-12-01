@@ -14,7 +14,7 @@ function parcela(b) {
   const v = String(b.vencimento || '');
   const d = new Date(v + 'T00:00:00Z');
   if (!DATA_OK.test(v) || isNaN(d) || d.toISOString().slice(0, 10) !== v) throw new HttpError(400, 'Data de parcela inválida.');
-  return { valor: Math.round(valor * 100) / 100, vencimento: v };
+  return { valor: Math.round(valor * 100) / 100, vencimento: v, entrada: b.entrada === true };
 }
 
 export default rota(async (req, res) => {
@@ -37,8 +37,8 @@ export default rota(async (req, res) => {
       const [c] = await sql`select id from contratos where id = ${b.contratoId}`;
       if (!c) throw new HttpError(404, 'Contrato não encontrado.');
       const linhas = itens.map(i => ({ id: novoId(12), contrato_id: c.id, ...i }));
-      const r = await sql`insert into contrato_parcelas ${sql(linhas, 'id', 'contrato_id', 'vencimento', 'valor')}
-                          returning id, to_char(vencimento, 'YYYY-MM-DD') as vencimento, valor::float8 as valor`;
+      const r = await sql`insert into contrato_parcelas ${sql(linhas, 'id', 'contrato_id', 'vencimento', 'valor', 'entrada')}
+                          returning id, to_char(vencimento, 'YYYY-MM-DD') as vencimento, valor::float8 as valor, entrada`;
       return res.status(201).json(r);
     }
     if (!ID_OK.test(b.empresaId || '')) throw new HttpError(400, 'Empresa inválida.');
@@ -53,8 +53,8 @@ export default rota(async (req, res) => {
     const b = corpo(req);
     if (pid) {
       const i = parcela(b);
-      const [r] = await sql`update contrato_parcelas set vencimento=${i.vencimento}, valor=${i.valor} where id=${pid}
-                            returning id, to_char(vencimento, 'YYYY-MM-DD') as vencimento, valor::float8 as valor`;
+      const [r] = await sql`update contrato_parcelas set vencimento=${i.vencimento}, valor=${i.valor}${b.entrada != null ? sql`, entrada=${i.entrada}` : sql``} where id=${pid}
+                            returning id, to_char(vencimento, 'YYYY-MM-DD') as vencimento, valor::float8 as valor, entrada`;
       if (!r) throw new HttpError(404, 'Parcela não encontrada.');
       return res.json(r);
     }
