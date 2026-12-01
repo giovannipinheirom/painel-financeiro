@@ -610,6 +610,7 @@ function fisAplicar(d, o){
   else if(o.t==='col-'){ a.cab.splice(o.c,1); a.linhas.forEach(l=>l.splice(o.c,1)); }
   else if(o.t==='aba+'){ if(d.abas.some(x=>x.nome===o.a)) throw new Error(`Já existe uma aba chamada "${o.a}".`); if(d.abas.length>=40) throw new Error('Limite de 40 abas. Exclua uma aba antiga antes de criar outra.');
     d.abas.push({ nome:o.a, titulo:o.titulo.slice(), cab:o.cab.slice(), linhas:o.linhas.map(l=>l.slice()) }); }
+  else if(o.t==='tit') a.titulo = o.titulo.slice();
   else if(o.t==='aba~'){ if(o.para!==a.nome && d.abas.some(x=>x.nome===o.para)) throw new Error(`Já existe uma aba chamada "${o.para}".`); a.nome=o.para; }
   else if(o.t==='aba-'){ if(d.abas.length<2) throw new Error('A planilha precisa ter pelo menos uma aba.'); d.abas.splice(d.abas.indexOf(a),1); }
 }
@@ -628,6 +629,7 @@ function fisInverso(d, o){
   if(o.t==='ord'){ const inv = []; o.ordem.forEach((v,k)=>{ inv[v] = k; }); return { t:'ord', a:o.a, ordem:inv, col:o.col, rot }; }
   if(o.t==='aba+') return { t:'aba-', a:o.a, rot };
   if(o.t==='aba~') return { t:'aba~', a:o.para, para:o.a, rot };
+  if(o.t==='tit') return { t:'tit', a:o.a, titulo:a.titulo.slice(), rot };
   if(o.t==='aba-') return { t:'aba+', a:o.a, titulo:a.titulo.slice(), cab:a.cab.slice(), linhas:a.linhas.map(l=>a.cab.map((_,i)=>l[i]||'')), rot }; // volta no fim da barra de abas
   if(o.t==='col-'){ // recria a coluna e devolve o conteúdo de cada linha
     const grupo = [{ t:'col+', a:o.a, pos:o.c, nome:o.de, rot }];
@@ -1067,9 +1069,20 @@ async function fisEditarAba(){
   if(col) ops.push({ t:'col+', a:a.nome, pos, nome:col, rot:'Coluna criada' });
   if(nome && nome!==a.nome){
     if(v.dados.abas.some(x=>x.nome===nome)) return toast(`Já existe uma aba chamada "${nome}".`);
-    ops.push({ t:'aba~', a:a.nome, para:nome, rot:'Aba renomeada' }); }
+    ops.push({ t:'aba~', a:a.nome, para:nome, rot:'Aba renomeada' });
+    // trocou o mês da aba: troca também no título (ex.: "GUIAS DE ISS - DEZEMBRO 2026" → "… NOVEMBRO 2026")
+    const m0 = fisMesDaAba(a.nome), m1 = fisMesDaAba(nome);
+    if(m0 && m1 && m0!==m1 && a.titulo.length){ const t = a.titulo.map(x=>fisTrocarMes(x, m0, m1) || x);
+      if(t.join()!==a.titulo.join()) ops.push({ t:'tit', a:nome, titulo:t, rot:'Título da aba' }); } }
   if(!ops.length) return;
+  const mudouMes = nome && nome!==a.nome && fisMesDaAba(nome) && fisMesDaAba(nome)!==fisMesDaAba(a.nome);
   fisMudar(ops, ()=>{ if(nome && nome!==a.nome) fs.aba[fs.tipo] = nome; });
+  // guias de ISS: com a competência nova, os vencimentos são recalculados (vencem no mês seguinte a ela)
+  if(fs.tipo==='iss' && mudouMes){ const a2 = fisAbaObj(), X2 = fisAnalisar(a2, fs.tipo), mc = fisColMun(a2), vc = fisColVenc(a2);
+    if(mc>=0 && vc>=0){ const mapa = fisMapaVenc(v.dados), comp = fisMesDaAba(a2.nome), util = v.dados.vencUtil!==false, cels = [];
+      a2.linhas.forEach((l,r)=>{ if(!X2.valida[r]) return; const dia = mapa[fisMunChave(l[mc])]; if(dia) cels.push({ r, c:vc, para:fisDataVenc(dia, comp, util) }); });
+      fisSalvarVarias(a2.nome, cels);
+      toast(`Competência ${nomeMes(comp)}: vencimentos recalculados para ${nomeMes(mesMais(comp,1))}`); } }
 }
 async function fisRenomearCol(c){
   const a = fisAbaObj(); if(!a || c>=a.cab.length) return;

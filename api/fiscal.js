@@ -108,6 +108,11 @@ function aplicar(d, o) {
     d.abas.push({ nome, titulo, cab, linhas });
     return { aba: nome, de: '', para: `${linhas.length} linha(s)` };
   }
+  if (t === 'tit') { // título da aba (as linhas de cima, ex.: "GUIAS DE ISS - NOVEMBRO 2026")
+    const a = acharAba(d, o.a), de = a.titulo.join(' · ');
+    a.titulo = (Array.isArray(o.titulo) ? o.titulo : []).slice(0, 3).map(x => texto(x, 200)).filter(Boolean);
+    return { aba: a.nome, de, para: a.titulo.join(' · ') };
+  }
   if (t === 'aba~') { // renomeia aba
     const a = acharAba(d, o.a), para = texto(o.para, 60);
     if (!para) throw new HttpError(400, 'Dê um nome para a aba.');
