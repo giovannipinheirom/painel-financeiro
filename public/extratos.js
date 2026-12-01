@@ -287,8 +287,8 @@ st.ext = null;
 const extApi = (acao, opts={}) => api(`extratos?empresa=${st.emp.id}${acao?'&acao='+acao:''}`, opts);
 async function carregarExtratos(){
   st.ext = null;
-  if(!st.emp || !st.emp.extratos){ $('extBox').hidden = true; $('cartBox').hidden = true; $('fatBox').hidden = true; return; }
-  $('extBox').hidden = false; $('cartBox').hidden = false; $('fatBox').hidden = false;
+  if(!st.emp || !st.emp.extratos){ $('extBox').hidden = true; $('cartBox').hidden = true; $('consBox').hidden = true; $('fatBox').hidden = true; return; }
+  $('extBox').hidden = false; $('cartBox').hidden = false; $('consBox').hidden = false; $('fatBox').hidden = false;
   try{ const d = await extApi(''); st.ext = { D:{ lanc:d.lanc, regras:d.regras, depara:d.depara, saldos:d.saldos, meses:d.meses, carteira:d.carteira, imports:d.imports||[], fmt:d.fmt||null } }; }
   catch(e){ falha(e); }
   desenharExtratos();
@@ -443,12 +443,7 @@ async function extImportarAgora(files){
   $('extDrop').classList.remove('busy'); $('extFile').value='';
 }
 $('extDrop').onclick = () => $('extFile').click();
-// consolidado: por enquanto só recebe o arquivo (a importação vai ser configurada)
-function extConsolidado(f){ if(!f) return; $('extConsInfo').textContent = `Recebido: ${f.name}. A importação do consolidado ainda vai ser configurada; por enquanto o arquivo não altera nada.`; toast('Consolidado recebido · importação ainda não configurada'); }
-$('extConsDrop').onclick = () => $('extConsFile').click();
-$('extConsFile').onchange = e => { extConsolidado(e.target.files[0]); e.target.value=''; };
-['dragover','dragenter'].forEach(t=>$('extConsDrop').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); }));
-$('extConsDrop').addEventListener('drop', e=>{ e.preventDefault(); e.stopPropagation(); extConsolidado(e.dataTransfer.files[0]); });
+
 $('extFile').onchange = e => extImportarArquivos([...e.target.files]);
 ['dragover','dragenter'].forEach(t=>$('extDrop').addEventListener(t, e=>{ e.preventDefault(); $('extDrop').classList.add('over'); }));
 ['dragleave','drop'].forEach(t=>$('extDrop').addEventListener(t, e=>{ e.preventDefault(); if(t==='drop') e.stopPropagation(); $('extDrop').classList.remove('over'); }));
@@ -1052,3 +1047,80 @@ async function xlBaixar(){
   }catch(err){ falha(err); }
 }
 $('bExtAbrir').onclick = () => extAbrirPlanilha({ aba:'log' });
+
+/* ---------- consolidado das aplicações (colar do Excel) ---------- */
+// Sicredi: data · movimento · valor. Aplicações e rendimentos somam; resgates e encargos (IRRF, IOF) subtraem.
+function consLerSicredi(txt){
+  const linhas = [], erros = [];
+  let anterior = null, atual = null;
+  for(const bruta of String(txt||'').split(/\r?\n/)){
+    const l = bruta.trim(); if(!l) continue;
+    const c = l.split(/\t|;|\s{2,}/).map(x=>x.trim()).filter(Boolean);
+    const d = extData(c[0]); const v = extNum(c[c.length-1]);
+    if(!d || isNaN(v) || c.length < 3){ if(!/^data\b/i.test(l)) erros.push(l); continue; }
+    const mov = c.slice(1, -1).join(' '), n = norm(mov);
+    if(n.startsWith('saldo anterior')){ anterior = { d, v }; continue; }
+    if(n.startsWith('saldo atual') || n.startsWith('saldo final')){ atual = { d, v }; continue; }
+    const tipo = n.startsWith('resgate') ? 'resgate' : n.startsWith('aplica') ? 'aplicacao' : n.startsWith('rendimento') ? 'rendimento'
+      : n.includes('irrf') ? 'irrf' : n.includes('iof') ? 'iof' : null;
+    if(!tipo){ erros.push(l); continue; }
+    linhas.push({ d, mov, tipo, v:Math.abs(v), sinal: tipo==='aplicacao' || tipo==='rendimento' ? 1 : -1 });
+  }
+  return { linhas, anterior, atual, erros };
+}
+let CONS = null;
+function consMostrar(){
+  const txt = $('consTxt').value; CONS = null; $('bConsSalvar').disabled = true;
+  if(!txt.trim()){ $('consPrev').innerHTML = ''; $('consInfo').textContent = ''; return; }
+  const R = consLerSicredi(txt);
+  if(!R.linhas.length && !R.anterior){ $('consPrev').innerHTML = ''; $('consInfo').textContent = 'Não reconheci as linhas. Cole data · movimento · valor.'; return; }
+  const tot = { aplicacao:0, resgate:0, rendimento:0, irrf:0, iof:0 };
+  let s = R.anterior ? R.anterior.v : 0;
+  const rows = R.linhas.sort((a,b)=>a.d.localeCompare(b.d)).map(x=>{ tot[x.tipo] += x.v; s += x.sinal*x.v; return { ...x, saldo:s }; });
+  const calc = Math.round(s*100)/100, bate = R.atual ? Math.abs(calc - R.atual.v) < 0.015 : null;
+  const box = (t,v,cls='') => `<div><span>${t}</span><b class="${cls}">${brl(v)}</b></div>`;
+  $('consPrev').innerHTML = `<div class="consres">
+      ${box('Saldo anterior'+(R.anterior?' ('+extDataBR(R.anterior.d)+')':''), R.anterior?R.anterior.v:0)}
+      ${box('Aplicações', tot.aplicacao)}${box('Resgates', -tot.resgate)}${box('Rendimentos', tot.rendimento)}
+      ${box('IRRF', -tot.irrf)}${box('IOF', -tot.iof)}${box('Rendimento líquido', tot.rendimento-tot.irrf-tot.iof)}
+      ${box('Saldo atual'+(R.atual?' ('+extDataBR(R.atual.d)+')':' (calculado)'), R.atual?R.atual.v:calc)}</div>
+    <div class="constab"><table class="ctab extt"><thead><tr><th>Data</th><th>Movimento</th><th class="cv2">Valor (R$)</th><th class="cv2">Saldo (R$)</th></tr></thead><tbody>
+      ${R.anterior ? `<tr><td>${extDataBR(R.anterior.d)}</td><td><b>Saldo anterior</b></td><td></td><td class="cv2"><b>${brl2(R.anterior.v)}</b></td></tr>` : ''}
+      ${rows.map(x=>`<tr><td>${extDataBR(x.d)}</td><td>${esc(x.mov)}</td><td class="cv2 ${x.sinal>0?'e':'s'}">${x.sinal>0?'+':'−'}${brl2(x.v)}</td><td class="cv2">${brl2(x.saldo)}</td></tr>`).join('')}
+      ${R.atual ? `<tr><td>${extDataBR(R.atual.d)}</td><td><b>Saldo atual</b></td><td></td><td class="cv2"><b>${brl2(R.atual.v)}</b></td></tr>` : ''}
+    </tbody></table></div>`;
+  $('consInfo').innerHTML = (bate===true ? '<span class="consok">✓ Conferido: o saldo calculado bate com o saldo atual.</span>'
+    : bate===false ? `<span class="consnok">Atenção: pelas linhas o saldo dá ${brl(calc)}, mas o saldo atual informado é ${brl(R.atual.v)}.</span>` : '')
+    + (R.erros.length ? ` · ${R.erros.length} linha(s) ignorada(s)` : '');
+  if(!R.anterior) $('consInfo').innerHTML += ' · falta a linha "Saldo Anterior"';
+  CONS = { ...R, rows, tot, calc };
+  $('bConsSalvar').disabled = !R.anterior;
+}
+$('consTxt').addEventListener('input', consMostrar);
+$('bConsSalvar').onclick = async () => {
+  if(!CONS || !st.ext) return; const R = CONS, conta = 'sicredi_aplic';
+  // saldo da aplicação dia a dia (o do fim de cada dia com movimento), mais o anterior e o atual
+  const porDia = new Map(); porDia.set(R.anterior.d, R.anterior.v);
+  for(const x of R.rows) porDia.set(x.d, Math.round(x.saldo*100)/100);
+  if(R.atual){ const ult = R.rows.length ? R.rows[R.rows.length-1].d : R.anterior.d; porDia.set(ult, R.atual.v); porDia.set(R.atual.d, R.atual.v); }
+  const saldos = [...porDia].map(([d,s])=>({ conta, d, s, o:'consolidado' }));
+  // rendimento líquido por mês
+  const porMes = {}; for(const x of R.rows){ const m = x.d.slice(0,7); porMes[m] = porMes[m] || { rend:0, irrf:0, iof:0, apl:0, resg:0 };
+    if(x.tipo==='rendimento') porMes[m].rend += x.v; if(x.tipo==='irrf') porMes[m].irrf += x.v; if(x.tipo==='iof') porMes[m].iof += x.v;
+    if(x.tipo==='aplicacao') porMes[m].apl += x.v; if(x.tipo==='resgate') porMes[m].resg += x.v; }
+  $('bConsSalvar').disabled = true;
+  try{
+    const D = st.ext.D;
+    await extApi('lancamentos', {method:'POST', body:{ itens:[], saldos, log:{ tipo:'extrato', arquivo:'Consolidado Sicredi (colado)', banco:'sicredi',
+      detalhe:{ consolidado:true, anterior:R.anterior, atual:R.atual, totais:R.tot, meses:porMes } } }});
+    for(const [m, x] of Object.entries(porMes)){
+      const liq = Math.round((x.rend - x.irrf - x.iof)*100)/100, atualM = D.meses.find(y=>y.m===m);
+      await extApi('mes', {method:'PUT', body:{ mes:m, faturamento: atualM && atualM.f!=null ? atualM.f : '', rendimento:liq, semLog:true }});
+      if(atualM) atualM.r = liq; else D.meses.push({ m, f:null, r:liq });
+    }
+    D.saldos = D.saldos.filter(s=>!(s.conta===conta && porDia.has(s.d))).concat(saldos);
+    toast(`Consolidado salvo: ${saldos.length} saldo(s) da aplicação Sicredi e rendimento de ${Object.keys(porMes).length} mês(es)`);
+    $('consTxt').value = ''; consMostrar();
+    await carregarExtratos(); await extGerarPainel(true);
+  }catch(err){ falha(err); $('bConsSalvar').disabled = false; }
+};

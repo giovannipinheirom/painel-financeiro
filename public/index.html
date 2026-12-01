@@ -44,6 +44,7 @@
       <div class="sbh"><span id="sbEmpNome">Nesta empresa</span></div>
       <a class="sbi" href="#" data-ir="adminrow" data-ic="upload"><span>Planilha e histórico</span></a>
       <a class="sbi" href="#" data-ir="extBox" data-ic="bank"><span>Extratos bancários</span></a>
+      <a class="sbi" href="#" data-ir="consBox" data-ic="coin"><span>Consolidado</span></a>
       <a class="sbi" href="#" data-ir="fatBox" data-ic="chart"><span>Faturamento</span></a>
       <a class="sbi" href="#" data-ir="cartBox" data-ic="users"><span>Posição de clientes</span></a>
       <a class="sbi" href="#" data-ir="contasBox" data-ic="cal"><span>Contas a pagar</span></a>
@@ -174,11 +175,19 @@
         <button class="btn sm" id="bExtPlan" type="button">Importar planilha de referência</button>
         <button class="btn sm primary" id="bExtGerar" type="button">Atualizar painel</button></div>
       <div class="repdrop" id="extDrop"><b>Arraste aqui os extratos baixados do banco</b><span>BB, Sicredi, Stone e Cora, do jeito que o banco gera (Excel ou CSV). Pode mandar vários de uma vez e períodos repetidos: o que já foi importado é reconhecido e não duplica. O painel é atualizado sozinho.</span></div>
-      <div class="repdrop extcons" id="extConsDrop"><input type="file" id="extConsFile" accept=".xlsx,.xlsm,.xlsb,.xls,.csv" hidden>
-        <b>Consolidado</b><span id="extConsInfo">Arraste aqui o consolidado (ou clique para escolher). A importação dele ainda vai ser configurada.</span></div>
       <div id="extBancos" class="extbancos"></div>
       <div id="extPend"></div>
       <details class="extsec"><summary>Saldos iniciais das contas</summary><div id="extSaldos"></div></details>
+    </div>
+    <div class="ctrbox" id="consBox" hidden>
+      <div class="cbh"><h3>Consolidado</h3><span class="cbs">aplicações: saldo, aplicações, resgates, rendimentos e encargos</span></div>
+      <div class="extcart">
+        <label>Formato <select id="consFmt"><option value="sicredi">Colar Excel (Sicredi)</option></select></label>
+        <textarea id="consTxt" placeholder="Cole aqui as linhas copiadas do Excel do consolidado: data · movimento · valor&#10;31/10/2026	Saldo Anterior	124.169,41&#10;03/11/2026	Resgates	19.835,55&#10;…&#10;01/12/2026	Saldo Atual	146.775,76"></textarea>
+        <div id="consPrev"></div>
+        <div class="mact" style="margin-top:8px"><small class="hint" id="consInfo" style="margin:0 auto 0 0"></small><button class="btn sm primary" id="bConsSalvar" type="button" disabled>Salvar no painel</button></div>
+        <small class="hint">O saldo da aplicação Sicredi passa a seguir o consolidado dia a dia, e o rendimento líquido (rendimentos − IRRF − IOF) de cada mês entra em "Rendimentos das aplicações" no Faturamento. O painel é atualizado sozinho.</small>
+      </div>
     </div>
     <div class="ctrbox" id="fatBox" hidden>
       <div class="cbh"><h3>Faturamento</h3><span class="cbs">faturamento bruto e rendimentos das aplicações, mês a mês</span></div>
