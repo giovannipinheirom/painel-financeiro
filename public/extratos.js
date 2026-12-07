@@ -113,6 +113,18 @@ const EXT_LEITORES = {
       itens.push({ d, p:[r[iT], r[iId]], v }); }
     return { banco:'cora', itens, saldos:[] };
   },
+  // Itaú (internet banking, "Lançamentos"): Data · Lançamento · Razão Social · CPF/CNPJ · Valor (R$) · Saldo (R$)
+  itau(g){ const h = extCabecalho(g,'data','lancamento','razao social','valor'); if(!h) return null;
+    const iD=h.i('data'), iL=h.i('lancamento'), iR=h.i('razao social'), iV=h.ini('valor'), iS=h.ini('saldo');
+    const itens=[], porDia={};
+    for(const r of g.slice(h.r+1)){ const d=extData(r[iD]); if(!d) continue;
+      const nl = norm(r[iL]), s = iS>=0 ? extNum(r[iS]) : NaN;
+      if(nl.startsWith('saldo')){ const sv = !isNaN(s) ? s : extNum(r[iV]); if(!isNaN(sv)) porDia[d] = sv; continue; }   // SALDO ANTERIOR / SALDO DO DIA
+      const v=extNum(r[iV]); if(isNaN(v)) continue;
+      itens.push({ d, p:[r[iL], r[iR]], v });
+      if(!isNaN(s)) porDia[d] = s; }
+    return { banco:'itau', itens, saldos:Object.entries(porDia).map(([d,s])=>({ conta:'itau', d, s })) };
+  },
 };
 async function extLerArquivo(file){
   let g;
@@ -120,7 +132,7 @@ async function extLerArquivo(file){
   else { await carregarXLSX(); const wb = XLSX.read(await file.arrayBuffer(), {type:'array', raw:true});
     g = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:null}); }
   for(const ler of Object.values(EXT_LEITORES)){ const r = ler(g); if(r && r.itens.length){ extChaves(r.banco, r.itens); return r; } }
-  throw new Error(`Não reconheci o banco do arquivo "${file.name}". Por enquanto leio extratos do BB, Sicredi, Stone e Cora.`);
+  throw new Error(`Não reconheci o banco do arquivo "${file.name}". Por enquanto leio extratos do BB, Sicredi, Stone, Cora e Itaú.`);
 }
 
 /* ---------- classificação (mesma lógica das planilhas) ---------- */
