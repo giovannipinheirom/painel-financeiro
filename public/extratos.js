@@ -130,7 +130,7 @@ async function extLerArquivo(file){
   let g;
   if(/\.(csv|txt)$/i.test(file.name)) g = extCsv(await extTexto(file));
   else { await carregarXLSX(); const wb = XLSX.read(await file.arrayBuffer(), {type:'array', raw:true});
-    g = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:null}); }
+    g = XLSX.utils.sheet_to_json(corrigirRef(wb.Sheets[wb.SheetNames[0]]), {header:1, raw:true, defval:null}); }
   for(const ler of Object.values(EXT_LEITORES)){ const r = ler(g); if(r && r.itens.length){ extChaves(r.banco, r.itens); return r; } }
   throw new Error(`Não reconheci o banco do arquivo "${file.name}". Por enquanto leio extratos do BB, Sicredi, Stone, Cora e Itaú.`);
 }

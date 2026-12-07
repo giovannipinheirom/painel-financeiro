@@ -15,10 +15,17 @@ const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
 const range = (a,b) => { const r=[]; for(let i=a;i<=b;i++) r.push(i); return r; };
 const sumIdx = (arr, idx) => idx.reduce((s,i)=>s+(arr[i]||0),0);
 
+// alguns bancos (ex.: Itaú) gravam no arquivo um tamanho de planilha menor do que o real; recalcula pelas células que existem
+function corrigirRef(ws){
+  if(!ws) return ws; let r0=Infinity, c0=Infinity, r1=-1, c1=-1;
+  for(const k in ws){ if(k[0]==='!') continue; const c = XLSX.utils.decode_cell(k); if(c.r<r0) r0=c.r; if(c.c<c0) c0=c.c; if(c.r>r1) r1=c.r; if(c.c>c1) c1=c.c; }
+  if(r1 >= 0) ws['!ref'] = XLSX.utils.encode_range({ s:{ r:r0, c:c0 }, e:{ r:r1, c:c1 } });
+  return ws;
+}
 function sheetGrid(wb, name){
   const key = wb.SheetNames.find(n => norm(n) === norm(name));
   if(!key) return null;
-  return XLSX.utils.sheet_to_json(wb.Sheets[key], {header:1, raw:true, defval:null, blankrows:true});
+  return XLSX.utils.sheet_to_json(corrigirRef(wb.Sheets[key]), {header:1, raw:true, defval:null, blankrows:true});
 }
 
 // nomes mais legíveis para linhas em CAIXA ALTA
