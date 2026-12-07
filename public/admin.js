@@ -306,6 +306,10 @@ async function enviarPlanilha(file){
     await carregarHistorico();
     st.emp=await api('empresas?id='+st.emp.id); cabecalho();
     toast('Painel atualizado: '+MESES[rel.ultimo-1]+'/'+rel.ano);
+    // empresa que usa extratos: a mesma planilha também traz as regras, o de-para e o histórico dos lançamentos
+    if(st.emp.extratos && wb.SheetNames.some(n=>norm(n)==='regras') && typeof extImportarPlanilha==='function'){
+      ocupado=false; $('drop').classList.remove('busy'); $('dropT').textContent='Arraste a planilha nova aqui';
+      extFila = extFila.then(()=>extImportarPlanilha(file)); return; }
   }catch(e){ if(!e.silent) showErr('Não consegui montar o painel com essa planilha.\n'+e.message); }
   ocupado=false; $('drop').classList.remove('busy'); $('dropT').textContent='Arraste a planilha nova aqui';
 }
