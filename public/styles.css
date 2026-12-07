@@ -1918,3 +1918,8 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .fvk em{font-size:9.5px;white-space:nowrap}
 .fvk.tem span{display:none}
 .fvp.curto .fvh{padding:8px 12px}
+
+.consrel{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.consrelh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.consrelh h4{margin:0;font-size:14px}.consrelh span{font-size:12.5px;color:var(--muted)}
+.consvazio{font-size:13px;color:var(--muted)}

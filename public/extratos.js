@@ -297,6 +297,7 @@ async function carregarExtratos(){
 }
 function extClasses(){ const D=st.ext.D; return [...new Set([...D.depara.map(x=>extLimpa(x.c)), ...D.regras.map(x=>extLimpa(x.c))])].sort((a,b)=>a.localeCompare(b,'pt-BR')); }
 function desenharExtratos(){
+  try{ consRelatorio(); }catch(e){}
   if(!st.ext) return;
   const D = st.ext.D, P = extProcessar(D); st.ext.P = P;
   const n = D.lanc.length, ds = D.lanc.map(l=>l.d).sort();
@@ -1124,7 +1125,7 @@ $('bConsSalvar').onclick = async () => {
   try{
     const D = st.ext.D;
     await extApi('lancamentos', {method:'POST', body:{ itens:[], saldos, log:{ tipo:'extrato', arquivo:'Consolidado Sicredi (colado)', banco:'sicredi',
-      detalhe:{ consolidado:true, anterior:R.anterior, atual:R.atual, totais:R.tot, meses:porMes } } }});
+      detalhe:{ consolidado:true, anterior:R.anterior, atual:R.atual, totais:R.tot, meses:porMes, nSaldos:saldos.length, confere:R.atual ? Math.abs(R.calc - R.atual.v) < 0.015 : null, movs:R.rows.map(x=>[x.d, x.mov, x.sinal*x.v]) } } }});
     for(const [m, x] of Object.entries(porMes)){
       const liq = Math.round((x.rend - x.irrf - x.iof)*100)/100, atualM = D.meses.find(y=>y.m===m);
       await extApi('mes', {method:'PUT', body:{ mes:m, faturamento: atualM && atualM.f!=null ? atualM.f : '', rendimento:liq, semLog:true }});
@@ -1136,3 +1137,32 @@ $('bConsSalvar').onclick = async () => {
     await carregarExtratos(); await extGerarPainel(true);
   }catch(err){ falha(err); $('bConsSalvar').disabled = false; }
 };
+
+// relatório do consolidado: o último envio (quando e o que subiu) e o histórico
+function consRelatorio(){
+  const el = $('consRel'); if(!el || !st.ext) return;
+  const envios = (st.ext.D.imports || []).filter(x=>x.detalhe && x.detalhe.consolidado);
+  if(!envios.length){ el.innerHTML = '<div class="consvazio">Nenhum consolidado enviado ainda.</div>'; return; }
+  const quando = iso => new Date(iso).toLocaleString('pt-BR',{dateStyle:'short', timeStyle:'short'});
+  const dias = iso => { const n = Math.floor((Date.now() - new Date(iso)) / 864e5); return n<=0 ? 'hoje' : n===1 ? 'ontem' : `há ${n} dias`; };
+  const u = envios.find(x=>!x.desfeito) || envios[0], d = u.detalhe, t = d.totais || {};
+  const mesN = m => `${MESES[+m.slice(5)-1]}/${m.slice(0,4)}`;
+  const box = (l,v) => `<div><span>${l}</span><b>${brl(v||0)}</b></div>`;
+  el.innerHTML = `<div class="consrelh"><h4>Último consolidado enviado</h4>
+      <span class="${u.desfeito?'consnok':''}">${quando(u.criado)} · ${dias(u.criado)}${u.desfeito ? ' · desfeito' : ''}</span></div>
+    <div class="xldm">Período: ${d.anterior ? extDataBR(d.anterior.d) : '—'} a ${d.atual ? extDataBR(d.atual.d) : '—'} · ${d.nSaldos != null ? d.nSaldos + ' saldo(s) diário(s) gravado(s) na aplicação Sicredi' : 'saldos diários da aplicação Sicredi'}
+      ${d.confere===true ? ' · <span class="consok">✓ saldo conferido</span>' : d.confere===false ? ' · <span class="consnok">saldo não bateu</span>' : ''}</div>
+    <div class="consres">${box('Saldo anterior', d.anterior && d.anterior.v)}${box('Aplicações', t.aplicacao)}${box('Resgates', -(t.resgate||0))}${box('Rendimentos', t.rendimento)}
+      ${box('IRRF', -(t.irrf||0))}${box('IOF', -(t.iof||0))}${box('Rendimento líquido', (t.rendimento||0)-(t.irrf||0)-(t.iof||0))}${box('Saldo atual', d.atual && d.atual.v)}</div>
+    ${d.meses ? `<div class="xldm"><b>Entrou no painel:</b> ${Object.entries(d.meses).map(([m,x])=>`${mesN(m)}: rendimento líquido ${brl(x.rend-x.irrf-x.iof)} (em "Rendimentos das aplicações")`).join(' · ')}; saldo da aplicação Sicredi dia a dia até ${d.atual ? brl(d.atual.v) : '—'}.</div>` : ''}
+    ${d.movs && d.movs.length ? `<details class="extsec"><summary>Movimentos enviados (${d.movs.length})</summary><div class="constab"><table class="ctab extt"><thead><tr><th>Data</th><th>Movimento</th><th class="cv2">Valor (R$)</th></tr></thead><tbody>
+      ${d.movs.map(([dt,mv,v])=>`<tr><td>${extDataBR(dt)}</td><td>${esc(mv)}</td><td class="cv2 ${v>=0?'e':'s'}">${v>=0?'+':'−'}${brl2(Math.abs(v))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${envios.length > 1 ? `<details class="extsec"><summary>Envios anteriores (${envios.length - 1})</summary><table class="ctab extt"><thead><tr><th>Enviado em</th><th>Período</th><th class="cv2">Saldo atual</th><th class="cv2">Rend. líquido</th><th></th></tr></thead><tbody>
+      ${envios.filter(x=>x!==u).map(x=>{ const y = x.detalhe, tt = y.totais || {}; return `<tr><td>${quando(x.criado)}</td><td>${y.anterior?extDataBR(y.anterior.d):'—'} a ${y.atual?extDataBR(y.atual.d):'—'}</td><td class="cv2">${y.atual?brl2(y.atual.v):'—'}</td><td class="cv2">${brl2((tt.rendimento||0)-(tt.irrf||0)-(tt.iof||0))}</td><td>${x.desfeito?'desfeito':''}</td></tr>`; }).join('')}</tbody></table></details>` : ''}
+    ${!u.desfeito ? `<div class="mact" style="margin-top:6px"><button class="btn sm danger" type="button" id="bConsDesfazer">Desfazer este envio</button></div>` : ''}`;
+  const b = $('bConsDesfazer'); if(b) b.onclick = async () => {
+    if(!await confirmar('Desfazer o último consolidado?', 'Os saldos da aplicação Sicredi voltam ao que eram antes deste envio. O rendimento do mês na tela de Faturamento não muda: ajuste lá se precisar.', 'Desfazer')) return;
+    b.disabled = true;
+    try{ await extApi('desfazer', {method:'POST', body:{ id:u.id }}); toast('Consolidado desfeito'); await carregarExtratos(); await extGerarPainel(true); }
+    catch(err){ b.disabled = false; falha(err); } };
+}
