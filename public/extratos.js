@@ -139,7 +139,8 @@ async function extLerArquivo(file){
 // Excel SEARCH: não diferencia maiúsculas, * = qualquer texto, ? = um caractere; vale a 1ª regra de cima para baixo
 const EXT_RX = new Map();
 function extPadrao(p){ let r = EXT_RX.get(p);
-  if(!r){ r = new RegExp(String(p).split('').map(ch => ch==='*' ? '[\\s\\S]*' : ch==='?' ? '[\\s\\S]' : ch.replace(/[.+^${}()|[\]\\]/g,'\\$&')).join(''), 'i'); EXT_RX.set(p, r); }
+  // espaços repetidos não importam (o texto do lançamento é guardado com espaços simples; algumas regras foram copiadas com espaço duplo)
+  if(!r){ r = new RegExp(String(p).replace(/\s+/g,' ').split('').map(ch => ch==='*' ? '[\\s\\S]*' : ch==='?' ? '[\\s\\S]' : ch.replace(/[.+^${}()|[\]\\]/g,'\\$&')).join(''), 'i'); EXT_RX.set(p, r); }
   return r; }
 const extTextoRegra = l => l.p + ' | ' + (l.v < 0 ? 'SAÍDA' : 'ENTRADA');
 function extRegraQuePega(l, regras){ const t = extTextoRegra(l); for(const r of regras) if(extPadrao(r.p).test(t)) return r; return null; }
