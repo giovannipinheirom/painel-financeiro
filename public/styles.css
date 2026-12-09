@@ -1923,3 +1923,28 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .consrelh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .consrelh h4{margin:0;font-size:14px}.consrelh span{font-size:12.5px;color:var(--muted)}
 .consvazio{font-size:13px;color:var(--muted)}
+
+/* contas a pagar: abas de mês e conferência com o mês anterior */
+.cmeses{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:thin}
+.cmeses button{flex:none;border:0;cursor:pointer;font:inherit;font-size:13px;padding:6px 12px;border-radius:980px;background:var(--fill);color:var(--ink);display:inline-flex;gap:6px;align-items:center}
+.cmeses button.on{background:var(--tint);color:#fff;font-weight:600}
+.cmeses em{font-style:normal;font-size:11px;opacity:.75}
+.cgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:16px;align-items:start}
+@media (max-width:980px){ .cgrid{grid-template-columns:1fr} }
+.ctotal{font-size:12.5px;color:var(--muted);margin-top:8px;text-align:right}
+.cconf{border:1px solid var(--line);border-radius:14px;padding:12px;max-height:560px;overflow:auto}
+.cconf h4{margin:0 0 4px;font-size:14px}
+.cres{font-size:12.5px;color:var(--muted);margin-bottom:8px}
+.cfalta{color:#c93400}
+/*escuro*/:where(:root[data-theme="dark"]) .cfalta{color:#fc9c7a}.cok{color:var(--pos)}
+.cvazio{font-size:12.5px;color:var(--muted)}
+.csem{margin-top:10px}
+.csemh{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px}
+.csem.agora .csemh{color:var(--tint)}
+.citem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:10px;margin-bottom:4px;background:var(--fill)}
+.citem div{min-width:0}.citem b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.citem span{font-size:12px;color:var(--muted)}
+.citem em{font-style:normal;font-size:12px;color:var(--pos);white-space:nowrap}
+.citem.falta{background:rgba(255,149,0,.12);box-shadow:inset 3px 0 0 #ff9500}
+.citem.ign{opacity:.55}.citem.ign em{color:var(--muted)}
+.cacts{display:flex;gap:4px;flex:none}

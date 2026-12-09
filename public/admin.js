@@ -341,19 +341,79 @@ function lerData(t){
 async function carregarContas(){
   st.contas = [];
   if(!st.emp || !st.emp.contas){ desenharContas(); return; }
-  try{ st.contas = await api('contas?empresa='+st.emp.id); }catch(e){ falha(e); }
-  desenharContas();
+  try{ st.contas = await api('contas?todas=1&empresa='+st.emp.id); }catch(e){ falha(e); }
+  st.cMes = mesAtual(); desenharContas();
 }
 function ordenarContas(){ st.contas.sort((a,b)=>a.vencimento.localeCompare(b.vencimento)||a.recebedor.localeCompare(b.recebedor,'pt-BR')); }
 function resumoContas(){
   const hoje=hojeISO(), futuras=st.contas.filter(c=>c.vencimento>=hoje);
   $('cbResumo').textContent = st.contas.length ? `${futuras.length} a vencer · ${curto(futuras.reduce((t,c)=>t+c.valor,0))}` : 'nenhuma conta cadastrada';
 }
+/* ---------- contas a pagar em formato de planilha: uma aba por mês + conferência com o mês anterior ---------- */
+const nomeMesC = m => `${MESES[+m.slice(5)-1]}/${m.slice(2,4)}`;
+const chaveNome = n => norm(String(n||'').replace(/\d+[º°ª]?/g,' ')).replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+// para cada conta do mês anterior, acha a "mesma" conta neste mês (mesmo nome; ou mesma 1ª palavra e valor parecido)
+function conferirMes(ant, atu){
+  const livres = atu.slice(), res = [];
+  const tenta = (a, ok) => { const i = livres.findIndex(ok); if(i<0) return null; return livres.splice(i,1)[0]; };
+  for(const a of ant){ const ka = chaveNome(a.recebedor), p1 = ka.split(' ')[0];
+    let m = tenta(a, c=>chaveNome(c.recebedor)===ka);
+    if(!m && p1.length>=3) m = tenta(a, c=>{ const kc=chaveNome(c.recebedor); return (kc.split(' ')[0]===p1 || kc.includes(ka) || ka.includes(kc)) && Math.abs(c.valor-a.valor) <= Math.max(a.valor,c.valor)*0.5; });
+    res.push({ a, m }); }
+  return res;
+}
+const ignoradosConf = () => { try{ return JSON.parse(localStorage.getItem('confIgn:'+st.emp.id) || '{}'); }catch(e){ return {}; } };
+function ignorarConf(id){ try{ const o = ignoradosConf(); o[id] = 1; localStorage.setItem('confIgn:'+st.emp.id, JSON.stringify(o)); }catch(e){} }
+function desenharConferencia(){
+  const box = $('cConf'); if(!box) return;
+  const mes = st.cMes || mesAtual(), ant = mesMais(mes, -1);
+  const doAnt = st.contas.filter(c=>c.vencimento.startsWith(ant)), doMes = st.contas.filter(c=>c.vencimento.startsWith(mes));
+  if(!doAnt.length){ box.innerHTML = `<h4>Conferência com ${nomeMesC(ant)}</h4><div class="cvazio">Nenhuma conta em ${nomeMesC(ant)} para comparar.</div>`; return; }
+  const ign = ignoradosConf(), conf = conferirMes(doAnt, doMes);
+  const semana = d => Math.min(4, Math.floor((+d.slice(8)-1)/7)+1);
+  const hoje = hojeISO(), semAtual = mes===hoje.slice(0,7) ? semana(hoje) : null;
+  const falta = conf.filter(x=>!x.m && !ign[x.a.id]).length;
+  let h = `<h4>Conferência com ${nomeMesC(ant)}</h4><div class="cres">${conf.length - conf.filter(x=>!x.m).length} de ${conf.length} já estão em ${nomeMesC(mes)}${falta ? ` · <b class="cfalta">${falta} podem estar faltando</b>` : ' · <b class="cok">nada faltando</b>'}</div>`;
+  for(let w=1; w<=4; w++){
+    const g = conf.filter(x=>semana(x.a.vencimento)===w); if(!g.length) continue;
+    const ini = (w-1)*7+1, fim = w===4 ? 'fim' : w*7;
+    h += `<div class="csem${w===semAtual?' agora':''}"><div class="csemh">Semana ${w} · dias ${ini} a ${fim}${w===semAtual?' · <b>esta semana</b>':''}</div>`;
+    for(const {a, m} of g){
+      const st2 = m ? 'ok' : ign[a.id] ? 'ign' : 'falta';
+      h += `<div class="citem ${st2}"><div><b>${esc(a.recebedor)}</b><span>${dataBRc(a.vencimento)} · ${brl(a.valor)}</span></div>`
+        + (m ? `<em title="${esc(m.recebedor)} · ${dataBRc(m.vencimento)} · ${brl(m.valor)}">✓ ${dataBRc(m.vencimento)}</em>`
+            : st2==='ign' ? '<em>ignorada</em>'
+            : `<span class="cacts"><button class="btn sm primary" data-inc="${a.id}" type="button">+ Incluir</button><button class="btn sm" data-ign="${a.id}" type="button" title="Não se repete neste mês">Não vem</button></span>`) + `</div>`;
+    }
+    h += `</div>`;
+  }
+  box.innerHTML = h;
+  box.querySelectorAll('[data-ign]').forEach(b=>b.onclick=()=>{ ignorarConf(b.dataset.ign); desenharConferencia(); });
+  box.querySelectorAll('[data-inc]').forEach(b=>b.onclick=async()=>{
+    const a = st.contas.find(c=>c.id===b.dataset.inc); if(!a) return; b.disabled = true;
+    const item = { recebedor:a.recebedor, valor:a.valor, vencimento:somaMes(a.vencimento, 1) };
+    try{ const r = await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:[item]}}); st.contas.push(...r); desenharContas(); desenharCalendario(); toast(`${a.recebedor} incluída em ${dataBRc(item.vencimento)} (confira o valor)`); }
+    catch(e){ b.disabled = false; falha(e); } });
+}
+function desenharAbasMeses(){
+  const box = $('cMeses'); if(!box) return;
+  const ms = new Set(st.contas.map(c=>c.vencimento.slice(0,7))); ms.add(mesAtual()); ms.add(mesMais(mesAtual(),1)); ms.add(st.cMes);
+  const lista = [...ms].sort();
+  box.innerHTML = lista.map(m=>{ const n = st.contas.filter(c=>c.vencimento.startsWith(m)).length;
+    return `<button type="button" class="${m===st.cMes?'on':''}" data-m="${m}">${nomeMesC(m)}${n?`<em>${n}</em>`:''}</button>`; }).join('');
+  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ st.cMes = b.dataset.m; desenharContas(); });
+  const on = box.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest', inline:'center'});
+}
 function desenharContas(){
   const tb=$('cLista'); tb.innerHTML=''; ordenarContas();
   const hoje=hojeISO(); resumoContas();
-  if(!st.contas.length) tb.innerHTML='<tr><td colspan="5" style="color:var(--muted);padding:14px 8px">Cadastre a primeira conta na linha acima ou use "Colar do Excel".</td></tr>';
-  for(const c of st.contas){
+  st.cMes = st.cMes || mesAtual();
+  const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes));
+  desenharAbasMeses(); desenharConferencia();
+  if(!$('nData').value || !$('nData').value.startsWith(st.cMes)) $('nData').value = st.cMes===hoje.slice(0,7) ? hoje : st.cMes+'-01';
+  $('cTotal').textContent = doMes.length ? `${doMes.length} conta(s) em ${nomeMesC(st.cMes)} · total ${brl(doMes.reduce((t,c)=>t+c.valor,0))}` : '';
+  if(!doMes.length) tb.innerHTML=`<tr><td colspan="5" style="color:var(--muted);padding:14px 8px">Nenhuma conta em ${nomeMesC(st.cMes)}. Adicione na linha acima, use "Colar do Excel" ou inclua as do mês anterior pela conferência ao lado.</td></tr>`;
+  for(const c of doMes){
     const tr=document.createElement('tr'); tr.className = c.vencimento<hoje ? 'pass' : '';
     tr.innerHTML = `<td><input maxlength="120"></td><td class="cv2"><input inputmode="decimal"></td><td class="cd2"><input type="date"></td><td class="cpdf"></td><td class="ca"><button class="x" title="Apagar conta" type="button">×</button></td>`;
     celulaPdf(tr.querySelector('.cpdf'), c);
@@ -384,7 +444,7 @@ async function adicionarConta(){
   try{
     const r = await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:[item]}});
     st.contas.push(...r); $('nRec').value=''; $('nVal').value=''; $('nRec').focus();
-    desenharContas(); st.calMes=item.vencimento.slice(0,7); desenharCalendario(); toast('Conta adicionada');
+    st.cMes=item.vencimento.slice(0,7); desenharContas(); st.calMes=item.vencimento.slice(0,7); desenharCalendario(); toast('Conta adicionada');
   }catch(e){ falha(e); }
   $('bAddConta').disabled=false;
 }
@@ -763,3 +823,34 @@ $('calGeral').addEventListener('click', e=>{
 
 // tema claro/escuro: os gráficos são redesenhados com as cores do tema
 window.addEventListener('temamudou', ()=>{ try{ st.rendered=null; redesenhar(); }catch(e){} });
+
+// importar a planilha de controle de pagamentos (uma aba por mês: FAVORECIDO/FORNECEDOR · VALOR · DATA DE VENCIMENTO · STATUS)
+$('bImpCtrl').onclick = () => $('ctrlFile').click();
+$('ctrlFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value=''; if(!f || !st.emp) return;
+  try{
+    await carregarXLSX();
+    const wb = XLSX.read(await f.arrayBuffer(), {type:'array', cellDates:false});
+    const itens = [], abas = [];
+    for(const nome of wb.SheetNames){
+      const g = XLSX.utils.sheet_to_json(corrigirRef(wb.Sheets[nome]), {header:1, raw:true, defval:null});
+      const hi = g.findIndex(r=>r && r.some(x=>/favorecido|fornecedor|recebedor/i.test(String(x||''))) && r.some(x=>/valor/i.test(String(x||''))));
+      if(hi<0) continue;
+      const H = g[hi].map(x=>norm(String(x||''))), iN = H.findIndex(h=>/favorecido|fornecedor|recebedor/.test(h)), iV = H.findIndex(h=>h.startsWith('valor')), iD = H.findIndex(h=>/vencimento|data/.test(h));
+      if(iN<0 || iV<0 || iD<0) continue;
+      let n = 0;
+      for(const r of g.slice(hi+1)){ if(!r) continue;
+        const nomeR = String(r[iN]||'').trim(), v = typeof r[iV]==='number' ? r[iV] : lerValor(String(r[iV]||'').replace(/R\$\s*/,'').trim());
+        const d = typeof r[iD]==='number' ? new Date(Date.UTC(1899,11,30)+r[iD]*864e5).toISOString().slice(0,10) : lerData(String(r[iD]||'').trim());
+        if(!nomeR || isNaN(v) || !d) continue;
+        itens.push({ recebedor:nomeR.slice(0,120), valor:Math.round(v*100)/100, vencimento:d }); n++; }
+      if(n) abas.push(`${nome} (${n})`);
+    }
+    const ja = new Set(st.contas.map(c=>chaveNome(c.recebedor)+'|'+c.valor.toFixed(2)+'|'+c.vencimento));
+    const novos = itens.filter(i=>!ja.has(chaveNome(i.recebedor)+'|'+i.valor.toFixed(2)+'|'+i.vencimento));
+    if(!itens.length) return toast('Não achei abas com FAVORECIDO/FORNECEDOR, VALOR e DATA DE VENCIMENTO.');
+    if(!await confirmar('Importar a planilha de controle?', `${itens.length} conta(s) em ${abas.length} aba(s): ${abas.join(', ')}. ${novos.length} são novas; ${itens.length-novos.length} já estão no site e não duplicam.`, 'Importar')) return;
+    for(let i=0;i<novos.length;i+=1000){ const r=await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:novos.slice(i,i+1000)}}); st.contas.push(...r); }
+    desenharContas(); desenharCalendario(); toast(`${novos.length} conta(s) importada(s)`);
+  }catch(err){ falha(err); }
+};

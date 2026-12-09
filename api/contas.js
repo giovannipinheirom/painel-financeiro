@@ -1,5 +1,5 @@
 // Contas a pagar (só o consultor alimenta).
-// GET ?empresa=        contas dos últimos 90 dias em diante
+// GET ?empresa=        contas dos últimos 90 dias em diante (&todas=1: o histórico inteiro, para a planilha do consultor)
 // POST                 {empresaId, itens:[{recebedor, valor, vencimento}]}  (ou um item solto no corpo)
 // PUT ?id=             {recebedor, valor, vencimento}
 // DELETE ?id=          apaga
@@ -28,8 +28,8 @@ export default rota(async (req, res) => {
     if (!empresa) throw new HttpError(400, 'Informe a empresa.');
     const linhas = await sql`select c.id, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo
                                from contas_pagar c left join conta_anexos a on a.conta_id = c.id
-                              where c.empresa_id = ${empresa} and c.vencimento >= current_date - 90
-                              order by c.vencimento, lower(c.recebedor) limit 1000`;
+                              where c.empresa_id = ${empresa} and ${req.query.todas ? sql`true` : sql`c.vencimento >= current_date - 90`}
+                              order by c.vencimento, lower(c.recebedor) limit 10000`;
     return res.json(linhas);
   }
   if (req.method === 'POST') {
@@ -37,7 +37,7 @@ export default rota(async (req, res) => {
     if (!ID_OK.test(b.empresaId || '')) throw new HttpError(400, 'Empresa inválida.');
     const lista = Array.isArray(b.itens) ? b.itens : [b];
     if (!lista.length) throw new HttpError(400, 'Nenhuma conta para salvar.');
-    if (lista.length > 300) throw new HttpError(400, 'Cole no máximo 300 contas de uma vez.');
+    if (lista.length > 1000) throw new HttpError(400, 'Envie no máximo 1.000 contas de uma vez.');
     const itens = lista.map(item);
     const [emp] = await sql`select id from empresas where id = ${b.empresaId}`;
     if (!emp) throw new HttpError(404, 'Empresa não encontrada.');
