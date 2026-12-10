@@ -3,7 +3,7 @@
 // POST {empresaId, arquivo, itens:[]}  substitui todos os repasses da empresa pelos da planilha
 // PUT  ?empresa=  {prazo}              prazo em dias úteis
 // A planilha é lida no navegador; aqui chegam só nome, valor, datas, banco pagador e situação
-// (CPF, agência, conta e PIX dos fornecedores não são enviados nem guardados).
+// e os dados bancários do fornecedor (banco, agência, conta, tipo e PIX) para o pagamento. O CPF/CNPJ não é guardado.
 import { rota, db, exigirAdmin, corpo, texto, novoId, ID_OK, HttpError, repassesDaEmpresa } from './_lib.js';
 
 const DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,13 +48,14 @@ export default rota(async (req, res) => {
       const valor = Number(i.v), s = data(i.s), p = data(i.p);
       if (!isFinite(valor) || Math.abs(valor) > 1e10 || !s || p === undefined) throw new HttpError(400, `Linha ${n + 1} da planilha com valor ou data inválidos.`);
       return { id: novoId(14), empresa_id: b.empresaId, fornecedor: texto(i.f, 120) || '(sem nome)', valor: Math.round(valor * 100) / 100,
-        solicitado: s, pago: !!i.ok, pago_em: p, cancelado: !!i.x, banco: texto(i.b, 30) || null, conta: texto(i.c, 30) || null };
+        solicitado: s, pago: !!i.ok, pago_em: p, cancelado: !!i.x, banco: texto(i.b, 30) || null, conta: texto(i.c, 30) || null,
+        fav_banco: texto(i.fb, 80) || null, agencia: texto(i.ag, 20) || null, conta_fav: texto(i.cc, 30) || null, tipo_conta: texto(i.tc, 30) || null, pix: texto(i.pix, 120) || null };
     });
     const e = await buscar(b.empresaId);
     await sql.begin(async t => {
       await t`delete from repasses where empresa_id = ${e.id}`;
       for (let k = 0; k < linhas.length; k += 1000)
-        await t`insert into repasses ${t(linhas.slice(k, k + 1000), 'id', 'empresa_id', 'fornecedor', 'valor', 'solicitado', 'pago', 'pago_em', 'cancelado', 'banco', 'conta')}`;
+        await t`insert into repasses ${t(linhas.slice(k, k + 1000), 'id', 'empresa_id', 'fornecedor', 'valor', 'solicitado', 'pago', 'pago_em', 'cancelado', 'banco', 'conta', 'fav_banco', 'agencia', 'conta_fav', 'tipo_conta', 'pix')}`;
       await t`update empresas set repasses_em = now(), repasses_arquivo = ${texto(b.arquivo, 120) || null} where id = ${e.id}`;
     });
     return res.status(201).json(await repassesDaEmpresa(sql, await buscar(e.id)));

@@ -1977,3 +1977,7 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .arq i{font-style:normal;font-size:10.5px;color:var(--muted)}
 .arq.vazio{opacity:.5}.arq.vazio .pdfic rect{fill:#aeaeb2}
 .arq .arqpg{color:var(--pos);font-weight:600}
+
+.rept td.banc{font-size:12px;color:var(--muted);cursor:copy;white-space:normal;min-width:180px}
+.rept td.banc:hover{color:var(--tint)}
+small.sub2.banc{display:block;font-size:10.5px;color:var(--muted)}

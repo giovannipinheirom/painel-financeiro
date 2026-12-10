@@ -972,6 +972,10 @@ function lerPlanilhaRepasses(wb){
       const cSt = col('status','situacao'), cOk = col('repasse','pago','repasse feito','feito');
       const cP = col('data','data pagamento','data do pagamento','pago em','data repasse','data do repasse');
       const cB = col('banco','banco pagador','pago pelo banco'), cC = col('bb','origem','conta pagadora','loja','canal','empresa');
+      // dados bancários do fornecedor (para pagar): agência, conta, tipo, PIX e o banco dele (coluna sem título antes da agência)
+      const cAg = col('agencia','ag'), cCt = col('conta','conta corrente','c/c','cc'), cTp = col('tipo','tipo de conta','tipo conta'), cPix = col('pix','chave pix');
+      const cFb = col('banco favorecido','banco do fornecedor','banco destino') >= 0 ? col('banco favorecido','banco do fornecedor','banco destino') : (cAg > 0 && !H[cAg-1] ? cAg-1 : -1);
+      const txt = v => v==null ? '' : String(v).trim();
       let cF = col('fornecedor','nome','favorecido','beneficiario','cliente','consignante');
       if(cF<0){ const i0 = H.findIndex(x=>x==='#'||x==='n'||x==='id'); cF = i0>=0 && !H[i0+1] ? i0+1 : 1; }
       const itens=[]; let ignoradas=0;
@@ -983,7 +987,9 @@ function lerPlanilhaRepasses(wb){
         const b = cB>=0 && row[cB] ? String(row[cB]).trim() : '';
         const bn = /^ita/.test(norm(b)) ? 'Itaú' : /^inter/.test(norm(b)) ? 'Inter' : b;
         itens.push({ f:String(row[cF]??'').trim(), v, s, p: cP>=0 ? dataDe(row[cP], s) : null, ok, x:/cancel/.test(st),
-          b: bn || null, c: cC>=0 && row[cC]!=null ? String(row[cC]).trim() || null : null });
+          b: bn || null, c: cC>=0 && row[cC]!=null ? String(row[cC]).trim() || null : null,
+          fb: cFb>=0 ? txt(row[cFb]) || null : null, ag: cAg>=0 ? txt(row[cAg]) || null : null, cc: cCt>=0 ? txt(row[cCt]) || null : null,
+          tc: cTp>=0 ? txt(row[cTp]) || null : null, pix: cPix>=0 && !/nao associad|^(-|n\/?a|nenhum|sem)$/.test(norm(txt(row[cPix]))) ? txt(row[cPix]) || null : null });
       }
       if(itens.length) return { aba:nome, itens, ignoradas };
     }
@@ -1008,6 +1014,14 @@ function resumoRepasses(rep){
 const dataRep = iso => iso.slice(0,4)===hojeISO().slice(0,4) ? dataCurta(iso) : dataCurta(iso)+'/'+iso.slice(2,4);
 
 let REP_CHARTS = [];
+// "341 ITAÚ · Ag 1481 · CC 631917 · PIX x" (dados bancários do fornecedor)
+function dadosBanc(i, html=true){
+  const e = html ? esc : (x=>x);
+  const bco = i.fb ? String(i.fb).replace(/\s*-\s*/,' ').replace(/\b(BCO|BANCO|S\.?A\.?|INSTITUICAO DE PAGAMENTO|UNIBANCO)\b\.?/gi,'').replace(/\s+/g,' ').trim().slice(0,28) : '';
+  const tipo = i.tc ? (/poup/i.test(i.tc) ? 'Poup.' : /corrente/i.test(i.tc) ? 'CC' : i.tc) : 'Conta';
+  const p = [bco && e(bco), i.ag && 'Ag ' + e(i.ag), i.cc && tipo + ' ' + e(i.cc), i.pix && 'PIX ' + e(i.pix)].filter(Boolean);
+  return p.join(' · ');
+}
 function repassesHTML(rep){
   const R = resumoRepasses(rep), soma = l => l.reduce((t,i)=>t+i.v,0);
   const atr = R.pend.filter(i=>i.atraso), antigos = R.antigos;
@@ -1020,7 +1034,7 @@ function repassesHTML(rep){
   ];
   const sit = i => i.atraso ? `<span class="neg">${-i.dias} dia(s) útil(eis) de atraso</span>` : i.dias===0 ? '<b>vence hoje</b>' : `faltam ${i.dias} dia(s) útil(eis)`;
   const MAX = 9, lst = R.pend.slice(0, MAX);
-  const linhas = lst.map(i=>`<tr><td>${esc(i.f||'—')}${i.b?`<small class="sub2">${esc(i.b)}${i.c?' · '+esc(i.c):''}</small>`:''}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td><td>${sit(i)}</td><td class="t">${brl(i.v)}</td></tr>`).join('');
+  const linhas = lst.map(i=>`<tr><td>${esc(i.f||'—')}${i.b?`<small class="sub2">${esc(i.b)}${i.c?' · '+esc(i.c):''}</small>`:''}${dadosBanc(i)?`<small class="sub2 banc">${dadosBanc(i)}</small>`:''}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td><td>${sit(i)}</td><td class="t">${brl(i.v)}</td></tr>`).join('');
   const atualizado = rep && rep.em ? ` · planilha de ${new Date(rep.em).toLocaleDateString('pt-BR')}` : '';
   return `<section class="page rep-page">${header('Repasses a fornecedores', `Pagos em até ${R.prazo} dias úteis após a solicitação${atualizado}`)}
     <div class="grid g4">${kpis.map(([l,v,d,c])=>`<div class="kpi big" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('')}</div>

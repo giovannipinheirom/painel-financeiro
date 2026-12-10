@@ -15,7 +15,7 @@ export class HttpError extends Error {
 
 // Cria as tabelas na primeira chamada (não precisa rodar SQL na mão).
 let pronto = null;
-const VERSAO_BANCO = 15;
+const VERSAO_BANCO = 16;
 async function migrar() {
   try {
     const [v] = await sql`select v from esquema_versao limit 1`;
@@ -165,6 +165,9 @@ async function criarTabelas() {
     cifrado text not null,
     atualizado_em timestamptz not null default now()
   )`;
+  // v16: dados bancários do fornecedor nos repasses (banco, agência, conta, tipo e PIX)
+  for (const c of ['fav_banco', 'agencia', 'conta_fav', 'tipo_conta', 'pix'])
+    await sql`alter table repasses add column if not exists ${sql(c)} text`;
   // v15: contas a pagar com conferência: incluída no banco (agendada) e paga
   await sql`alter table contas_pagar add column if not exists incluido boolean not null default false`;
   await sql`alter table contas_pagar add column if not exists pago boolean not null default false`;
@@ -183,7 +186,8 @@ async function criarTabelas() {
 // Repasses para o painel: os não pagos (qualquer data) + os dos últimos ~13 meses
 export async function repassesDaEmpresa(sql, e) {
   const itens = await sql`select fornecedor as f, valor::float8 as v, to_char(solicitado, 'YYYY-MM-DD') as s,
-                                 to_char(pago_em, 'YYYY-MM-DD') as p, pago as ok, cancelado as x, banco as b, conta as c
+                                 to_char(pago_em, 'YYYY-MM-DD') as p, pago as ok, cancelado as x, banco as b, conta as c,
+                                 fav_banco as fb, agencia as ag, conta_fav as cc, tipo_conta as tc, pix
                             from repasses where empresa_id = ${e.id}
                              and (not pago and not cancelado or solicitado >= current_date - 400)
                            order by solicitado, fornecedor limit 20000`;

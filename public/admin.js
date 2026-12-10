@@ -726,12 +726,12 @@ function desenharRepasses(){
   $('repDrop').classList.toggle('mini', !!rep.itens.length);
   const MAX = 15;
   $('repLista').innerHTML = !rep.itens.length ? '' : `<div class="cscroll"><table class="ctab rept">
-      <thead><tr><th>Fornecedor</th><th>Banco</th><th class="cd2">Solicitado</th><th class="cd2">Pagar até</th><th>Situação</th><th class="cv2">Valor (R$)</th></tr></thead><tbody>
-      ${R.pend.slice(0,MAX).map(i=>`<tr class="${i.atraso?'erro':''}"><td>${esc(i.f||'—')}</td><td>${esc(i.b||'—')}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td>
+      <thead><tr><th>Fornecedor</th><th>Banco</th><th>Dados bancários (ag · conta · PIX)</th><th class="cd2">Solicitado</th><th class="cd2">Pagar até</th><th>Situação</th><th class="cv2">Valor (R$)</th></tr></thead><tbody>
+      ${R.pend.slice(0,MAX).map(i=>`<tr class="${i.atraso?'erro':''}"><td>${esc(i.f||'—')}</td><td>${esc(i.b||'—')}</td><td class="banc" title="clique para copiar">${dadosBanc(i)||'—'}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td>
         <td>${i.atraso ? `<span class="neg">${-i.dias} dia(s) útil(eis) de atraso</span>` : i.dias===0 ? 'vence hoje' : `faltam ${i.dias} dia(s) útil(eis)`}</td><td>${brl2(i.v)}</td></tr>`).join('')
-        || '<tr><td colspan="6">Nenhum repasse em aberto.</td></tr>'}
-      ${R.antigos.length ? `<tr class="grupo"><td colspan="6">Antigos sem "OK" na planilha (mais de 60 dias): provavelmente já pagos, confira</td></tr>`
-        + R.antigos.map(i=>`<tr class="pass"><td>${esc(i.f||'—')}</td><td>${esc(i.b||'—')}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td><td>fora dos totais</td><td>${brl2(i.v)}</td></tr>`).join('') : ''}
+        || '<tr><td colspan="7">Nenhum repasse em aberto.</td></tr>'}
+      ${R.antigos.length ? `<tr class="grupo"><td colspan="7">Antigos sem "OK" na planilha (mais de 60 dias): provavelmente já pagos, confira</td></tr>`
+        + R.antigos.map(i=>`<tr class="pass"><td>${esc(i.f||'—')}</td><td>${esc(i.b||'—')}</td><td class="banc">${dadosBanc(i)||'—'}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td><td>fora dos totais</td><td>${brl2(i.v)}</td></tr>`).join('') : ''}
       </tbody></table></div>${R.pend.length>MAX ? `<small class="hint">Mostrando os ${MAX} que vencem primeiro, de ${R.pend.length} em aberto.</small>` : ''}`;
   $('repInfo').textContent = rep.itens.length
     ? `Última importação: ${rep.arquivo ? rep.arquivo+' · ' : ''}${rep.em ? dataBR(rep.em) : ''} · ${rep.itens.length} repasses dos últimos 13 meses + os em aberto. Prazo contado em dias úteis (sem fins de semana e feriados nacionais, bancários e de São Paulo).`
@@ -972,3 +972,7 @@ $('pastaFile').onchange = e => { const fs = [...e.target.files]; e.target.value=
 ['dragover','dragenter'].forEach(t=>$('cPasta').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); $('cPasta').classList.add('over'); }));
 ['dragleave','drop'].forEach(t=>$('cPasta').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); if(t==='drop' || !$('cPasta').contains(e.relatedTarget)) $('cPasta').classList.remove('over'); }));
 $('cPasta').addEventListener('drop', e=>subirNaPasta([...e.dataTransfer.files]));
+
+// repasses: clicar nos dados bancários copia (para colar no banco)
+document.addEventListener('click', e=>{ const td = e.target.closest('#repLista td.banc'); if(!td || td.textContent==='—') return;
+  navigator.clipboard.writeText(td.textContent).then(()=>toast('Dados bancários copiados'), ()=>{}); });
