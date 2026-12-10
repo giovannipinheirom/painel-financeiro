@@ -352,9 +352,14 @@ function desenharExtratos(){
 }
 // texto sugerido para a regra: o nome da outra parte (sem datas e números longos) + se é entrada ou saída,
 // para a mesma empresa pagando e recebendo não cair na mesma classificação
-function extSugerirPadrao(l){ const limpa = t => extLimpa(String(t||'').replace(/\b\d{2}\/\d{2}(\/\d{2,4})?( \d{2}:\d{2})?\b/g,'').replace(/\b\d{6,}\b/g,'').replace(/[*?]/g,' '));
-  const partes = l.p.split(' | ').map(limpa).filter(Boolean); const nome = partes.length > 1 ? partes[partes.length-1] : partes[0] || '';
-  return (nome.slice(0,60) + '*' + (l.v < 0 ? 'SAÍDA' : 'ENTRADA')).replace(/^\*/, ''); }
+// datas e números longos (CPF, documento) viram "*" (qualquer texto), para a regra pegar o mesmo lançamento nos próximos meses
+function extSugerirPadrao(l){
+  const troca = t => String(t||'').replace(/[*?]/g,' ').replace(/\b\d{2}\/\d{2}(\/\d{2,4})?( \d{2}:\d{2})?\b/g,'*').replace(/\b\d{6,}\b/g,'*');
+  const partes = l.p.split(/\s*\|\s*/).map(t=>extLimpa(troca(t))).filter(x=>x && x!=='*');
+  let nome = partes.length > 1 ? partes[partes.length-1] : partes[0] || '';
+  if(partes.length > 1 && nome.replace(/[*\s]/g,'').length < 3) nome = partes[0];
+  nome = nome.replace(/\s*\*\s*/g,'*').replace(/\*+/g,'*').replace(/^\*|\*$/g,'').slice(0,70);
+  return (nome ? nome + '*' : '') + (l.v < 0 ? 'SAÍDA' : 'ENTRADA'); }
 
 // salvar classificação de um lançamento (com ou sem regra nova)
 $('extPend').addEventListener('click', async e=>{
@@ -767,6 +772,7 @@ function extAbrirPlanilha(op={}){
       const k = e.key.toLowerCase(), aba = xlAbaAtual(); if(!aba) return;
       if((e.ctrlKey || e.metaKey) && ['b','i','u'].includes(k)){ e.preventDefault(); xlAplicar({ [k]: !xlEstiloAtivo()[k] }); return; }
       if((e.ctrlKey || e.metaKey) && k==='c'){ e.preventDefault(); xlCopiar(); return; }
+      if((e.ctrlKey || e.metaKey) && k==='v') return;              // o colar é tratado no evento "paste" abaixo
       if(XL.sel.modo==='cel' && aba.editar && aba.editar[XL.sel.j0]){
         if(k==='enter' || k==='f2'){ e.preventDefault(); xlEditar(XL.sel.k0, XL.sel.j0); return; }
         if(e.key.length===1 && !e.ctrlKey && !e.metaKey && !e.altKey){ e.preventDefault(); xlEditar(XL.sel.k0, XL.sel.j0, e.key); return; }
@@ -879,19 +885,30 @@ async function xlSalvarDepara(classe, cat){
   const x = D.depara.find(d=>extChaveClasse(d.c)===classe); if(x) x.k = cat; else D.depara.push({ c:classe, k:cat });
   xlRecalcular(antes, `De-para: ${classe} → ${cat}`);
 }
-async function xlSalvarManual(l, v){
-  const D = st.ext.D, antes = xlFotoCls(), cls = v ? extLimpa(v).toUpperCase() : '';
-  // classificar pelo site cria uma regra (no topo da lista do banco), para os próximos meses já virem classificados
-  const pad = extSugerirPadrao(l);
-  if(cls && pad && extPadrao(pad).test(extTextoRegra(l))){
-    if(l.m) await extApi('manual', {method:'PUT', body:{ chaves:[l.c], classe:'' }});
-    l.m = null;
-    const lista = xlRegrasDo(l.b); lista.unshift({ p:pad, c:cls });
-    return xlSalvarRegras(l.b, lista, `Regra criada ao classificar (${extNomeBanco(l.b)}): "${pad}" → ${cls}`);
+const xlSalvarManual = (l, v) => xlClassificarVarios([[l, v]]);
+// classificar pelo site cria uma regra por lançamento (no topo da lista do banco), para os próximos meses já virem classificados;
+// vazio tira o ajuste manual. Vários de uma vez (colar com Ctrl+V) salvam tudo junto.
+async function xlClassificarVarios(pares){
+  const antes = xlFotoCls(), porBanco = {}, limpar = [], manual = []; let n = 0;
+  for(const [l, v] of pares){
+    const cls = v ? extLimpa(v).toUpperCase() : '';
+    if(!cls){ if(l.m){ limpar.push(l.c); l.m = null; } continue; }
+    const pad = extSugerirPadrao(l);
+    if(pad && extPadrao(pad).test(extTextoRegra(l))){
+      const lb = porBanco[l.b] = porBanco[l.b] || { novas:[], vistos:new Set() };
+      if(!lb.vistos.has(pad)){ lb.vistos.add(pad); lb.novas.push({ p:pad, c:cls }); }
+      if(l.m){ limpar.push(l.c); l.m = null; } n++;
+    } else { manual.push([l, cls]); }
   }
-  await extApi('manual', {method:'PUT', body:{ chaves:[l.c], classe:cls, texto:l.p }});
-  l.m = cls || null;
-  xlRecalcular(antes, cls ? `Lançamento classificado como ${cls}` : 'Lançamento voltou para a regra');
+  if(limpar.length) await extApi('manual', {method:'PUT', body:{ chaves:limpar, classe:'' }});
+  for(const [l, cls] of manual){ await extApi('manual', {method:'PUT', body:{ chaves:[l.c], classe:cls, texto:l.p }}); l.m = cls; }
+  const bancos = Object.keys(porBanco);
+  if(!bancos.length) return xlRecalcular(antes, manual.length ? `${manual.length} lançamento(s) classificados` : 'Lançamento voltou para a regra');
+  for(const b of bancos){
+    const lista = xlRegrasDo(b), novas = porBanco[b].novas, pads = new Set(novas.map(x=>x.p));
+    const resto = lista.filter(r=>!pads.has(r.p));                       // a mesma regra de novo: vale a classificação nova
+    await xlSalvarRegras(b, novas.concat(resto), novas.length===1 ? `Regra criada ao classificar (${extNomeBanco(b)}): "${novas[0].p}" → ${novas[0].c}` : `${novas.length} regras criadas ao classificar (${extNomeBanco(b)})`);
+  }
 }
 // barra de regras (aparece na aba REGRAS)
 function xlRegraSel(){ const aba = xlAbaAtual(), s = XL.sel; if(!aba || aba.id!=='regras' || !s || s.modo==='col' || s.modo==='tudo') return null; return aba.ref[XL.idx[Math.min(s.k0,s.k1)]] || null; }
@@ -1190,3 +1207,25 @@ function consRelatorio(){
     try{ await extApi('desfazer', {method:'POST', body:{ id:u.id }}); toast('Consolidado desfeito'); await carregarExtratos(); await extGerarPainel(true); }
     catch(err){ b.disabled = false; falha(err); } };
 }
+
+// colar (Ctrl+V) na planilha embutida: um valor vai para todas as células selecionadas; um bloco copiado do Excel cai a partir da célula ativa
+document.addEventListener('paste', async e=>{
+  const w = $('xlWin'); if(!w || w.hidden || !XL.sel || (e.target.closest && e.target.closest('input,textarea,select')) || document.querySelector('.modal:not([hidden])')) return;
+  const aba = xlAbaAtual(); if(!aba || !aba.editar) return;
+  const txt = (e.clipboardData || window.clipboardData).getData('text/plain'); if(txt == null) return;
+  e.preventDefault();
+  const grade = txt.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(l=>l.split('\t').map(x=>x.trim()));
+  const s = XL.sel, alvos = [];
+  const ks = s.modo==='col' || s.modo==='tudo' ? XL.idx.map((_,k)=>k) : Array.from({length:Math.abs(s.k1-s.k0)+1}, (_,n)=>Math.min(s.k0,s.k1)+n);
+  const js = s.modo==='lin' || s.modo==='tudo' ? aba.cols.map((_,j)=>j) : Array.from({length:Math.abs(s.j1-s.j0)+1}, (_,n)=>Math.min(s.j0,s.j1)+n);
+  if(grade.length===1 && grade[0].length===1){ for(const k of ks) for(const j of js) alvos.push([k, j, grade[0][0]]); }
+  else { const k0 = Math.min(...ks), j0 = Math.min(...js); grade.forEach((lin, a)=>lin.forEach((v, b)=>alvos.push([k0+a, j0+b, v]))); }
+  const ok = alvos.filter(([k, j])=>aba.editar[j] && XL.idx[k]!=null);
+  if(!ok.length) return toast('Essas colunas não são editáveis. Cole na coluna de classificação (ou nas editáveis da aba).');
+  if(ok.length > 2000) return toast('Muitas células de uma vez (máx. 2.000).');
+  try{
+    if(aba.id.startsWith('ext_') && ok.every(([,j])=>j===3)){ await xlClassificarVarios(ok.map(([k,,v])=>[aba.ref[XL.idx[k]], v])); }
+    else { for(const [k, j, v] of ok){ const atual = aba.rows[XL.idx[k]][j]; if(String(atual??'')===v) continue; await aba.editar[j].salvar(XL.idx[k], v); }
+      toast(`${ok.length} célula(s) coladas`); }
+  }catch(err){ falha(err); }
+});
