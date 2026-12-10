@@ -13,7 +13,7 @@ export default rota(async (req, res) => {
   const sql = await db();
   const [empresas, contas, parcelas, repasses] = await Promise.all([
     sql`select id, nome, cor, repasse_prazo as prazo from empresas order by lower(nome)`,
-    sql`select c.id, c.empresa_id as e, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo
+    sql`select c.id, c.empresa_id as e, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo, c.incluido, c.pago
           from contas_pagar c left join conta_anexos a on a.conta_id = c.id
          where c.vencimento >= ${ini}::date and c.vencimento < (${ini}::date + interval '1 month')
          order by c.vencimento limit 5000`,

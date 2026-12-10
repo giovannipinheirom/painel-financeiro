@@ -679,9 +679,10 @@ const dataCurta = iso => iso.slice(8,10)+'/'+iso.slice(5,7);
 
 // um evento do calendário (no calendário geral leva o nome e a cor da empresa)
 function evHTML(x){
-  const cls = x.tipo==='contrato' ? ' ctr' : x.tipo==='repasse' ? ' rep' : '';
+  const cls = (x.tipo==='contrato' ? ' ctr' : x.tipo==='repasse' ? ' rep' : '') + (x.pago ? ' evpg' : x.incluido ? ' evinc' : '');
   const cor = x.cor ? ` style="border-left-color:${esc(x.cor)}"` : '';
-  return `<div class="ev2${cls}"${cor}>${x.empresa?`<small class="evemp">${esc(x.empresa)}</small>`:''}<b>${x.anexo?'<i class="clip">📎</i>':''}${esc(x.recebedor)}</b><span>${brl(x.valor)}</span></div>`;
+  const sit = x.pago ? '<em class="evst pg">✓ paga</em>' : x.incluido ? '<em class="evst inc">no banco</em>' : '';
+  return `<div class="ev2${cls}"${cor}>${x.empresa?`<small class="evemp">${esc(x.empresa)}</small>`:''}<b>${x.anexo?'<i class="clip">📎</i>':''}${esc(x.recebedor)}</b><span>${brl(x.valor)}${sit}</span></div>`;
 }
 function calendarioHTML(itens, mes, opts={}){
   const [a,m] = mes.split('-').map(Number);
@@ -1098,7 +1099,7 @@ function abrirDia(iso){
   const l = CAL_ITENS.filter(x=>x.vencimento===iso).sort((a,b)=>b.valor-a.valor);
   if(!l.length) return;
   const d = new Date(iso+'T12:00:00'), tot = l.reduce((t,x)=>t+x.valor,0);
-  const tipo = x => (x.empresa ? esc(x.empresa)+' · ' : '') + (x.tipo==='contrato' ? 'Parcela de contrato' : x.tipo==='repasse' ? 'Repasses a fornecedores' : x.anexo ? 'Conta · arquivo anexado' : 'Conta');
+  const tipo = x => (x.empresa ? esc(x.empresa)+' · ' : '') + (x.tipo==='contrato' ? 'Parcela de contrato' : x.tipo==='repasse' ? 'Repasses a fornecedores' : (x.pago ? 'Conta paga' : x.incluido ? 'Conta incluída no banco' : 'Conta') + (x.anexo ? ' · arquivo anexado' : ''));
   let m = $('mDia');
   if(!m){ m=document.createElement('div'); m.className='modal'; m.id='mDia'; document.body.append(m);
     m.addEventListener('click', e=>{ if(e.target===m || e.target.closest('[data-fechar]')) fecharDia(); });

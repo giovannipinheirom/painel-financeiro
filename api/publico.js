@@ -13,7 +13,7 @@ async function contasDoMes(sql, e, mes) {
   if (!e.contas_pagar) return null;
   if (!MES_OK.test(mes || '')) mes = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
   const ini = mes + '-01';
-  const itens = await sql`select c.id, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo
+  const itens = await sql`select c.id, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo, c.incluido, c.pago
                             from contas_pagar c left join conta_anexos a on a.conta_id = c.id
                            where c.empresa_id = ${e.id}
                              and c.vencimento >= ${ini}::date and c.vencimento < (${ini}::date + interval '1 month')

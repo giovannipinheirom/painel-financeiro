@@ -427,7 +427,7 @@ function desenharContas(){
     tr.querySelectorAll('input[type=checkbox]').forEach(cb=>{ cb.checked = !!c[cb.dataset.k];
       cb.onchange = async () => { const k = cb.dataset.k, v = cb.checked, body = { [k]: v };
         if(k==='pago' && v && !c.incluido){ body.incluido = true; tr.querySelector('[data-k=incluido]').checked = true; }   // paga implica incluída
-        try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body})); tr.classList.toggle('cpaga', !!c.pago); totalContasMes(); }
+        try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body})); tr.classList.toggle('cpaga', !!c.pago); totalContasMes(); desenharCalendario(); }
         catch(e){ cb.checked = !v; falha(e); } }; });
     iR.value=c.recebedor; iV.value=brl2(c.valor); iD.value=c.vencimento;
     const salvar = async () => {
