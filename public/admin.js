@@ -765,29 +765,47 @@ $('repPrazo').addEventListener('change', async () => {
 });
 
 
-/* ---------- PDF anexado à conta a pagar ---------- */
+/* ---------- arquivo anexado à conta a pagar (PDF ou imagem) ---------- */
+const ANEXO_OK = /\.(pdf|png|jpe?g|webp|gif)$/i;
+const extAnexo = c => { const m = String(c.anexo||'').match(/\.(pdf|png|jpe?g|webp|gif)$/i); return m ? m[1].toLowerCase().replace('jpeg','jpg') : 'pdf'; };
+// fotos grandes (celular) são reduzidas no navegador para caber no limite de 3 MB
+async function prepararAnexo(f){
+  const ehImg = /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|heic)$/i.test(f.name);
+  if(!ehImg && !/\.pdf$/i.test(f.name) && f.type!=='application/pdf') throw new Error('Escolha um PDF ou uma imagem (JPG, PNG, WebP).');
+  if(!ehImg || f.size <= 3*1024*1024) { if(f.size > 3*1024*1024) throw new Error('O PDF pode ter no máximo 3 MB.'); return { nome:f.name, dados: await paraBase64(f) }; }
+  const url = URL.createObjectURL(f);
+  try{
+    const img = await new Promise((ok, erro)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ()=>erro(new Error('Não consegui abrir essa imagem (HEIC do iPhone: exporte como JPG).')); i.src = url; });
+    let w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, 2400/Math.max(w,h)), q = .85, b64 = '';
+    for(let t=0; t<6; t++){
+      const cv = document.createElement('canvas'); cv.width = Math.round(w*k); cv.height = Math.round(h*k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      b64 = cv.toDataURL('image/jpeg', q).split(',')[1];
+      if(b64.length*0.75 <= 3*1024*1024) break; k *= .8; q = Math.max(.6, q-.05);
+    }
+    return { nome: f.name.replace(/\.[^.]+$/,'') + '.jpg', dados: b64 };
+  } finally { URL.revokeObjectURL(url); }
+}
 let pdfConta = null;
 function celulaPdf(td, c){
   td.innerHTML = c.anexo
-    ? `<span class="pdfok"><a href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="${esc(c.anexo)}">📎 Ver</a><button class="x" type="button" title="Remover o PDF">×</button></span>`
-    : `<button class="btn sm pdfadd" type="button">Anexar PDF</button>`;
+    ? `<span class="pdfok"><a href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="${esc(c.anexo)}">📎 Ver ${extAnexo(c)==='pdf'?'PDF':'imagem'}</a><button class="x" type="button" title="Remover o arquivo">×</button></span>`
+    : `<button class="btn sm pdfadd" type="button" title="PDF ou imagem (JPG, PNG, WebP)">Anexar arquivo</button>`;
   const add = td.querySelector('.pdfadd');
   if(add) add.onclick = () => { pdfConta = { c, td }; $('pdfFile').click(); };
   const rm = td.querySelector('.pdfok .x');
   if(rm) rm.onclick = async () => {
-    if(!await confirmar('Remover o PDF?', `${c.anexo} · ${c.recebedor}`, 'Remover')) return;
-    try{ await api('anexos?conta='+c.id, {method:'DELETE'}); c.anexo=null; celulaPdf(td, c); desenharCalendario(); toast('PDF removido'); }catch(e){ falha(e); }
+    if(!await confirmar('Remover o arquivo?', `${c.anexo} · ${c.recebedor}`, 'Remover')) return;
+    try{ await api('anexos?conta='+c.id, {method:'DELETE'}); c.anexo=null; celulaPdf(td, c); desenharCalendario(); toast('Arquivo removido'); }catch(e){ falha(e); }
   };
 }
 const paraBase64 = f => new Promise((ok, erro) => { const r=new FileReader(); r.onload=()=>ok(String(r.result).split(',')[1]||''); r.onerror=()=>erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(f); });
 $('pdfFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value=''; const alvo = pdfConta; pdfConta = null;
   if(!f || !alvo) return;
-  if(!/\.pdf$/i.test(f.name) && f.type!=='application/pdf') return toast('Escolha um arquivo PDF.');
-  if(f.size > 3*1024*1024) return toast('O PDF pode ter no máximo 3 MB.');
   alvo.td.innerHTML = '<small class="hint" style="margin:0">enviando…</small>';
-  try{ const r = await api('anexos?conta='+alvo.c.id, {method:'POST', body:{ nome:f.name, dados: await paraBase64(f) }});
-    alvo.c.anexo = r.anexo; toast('PDF anexado'); desenharCalendario(); }
+  try{ const r = await api('anexos?conta='+alvo.c.id, {method:'POST', body: await prepararAnexo(f)});
+    alvo.c.anexo = r.anexo; toast('Arquivo anexado'); desenharCalendario(); }
   catch(err){ falha(err); }
   celulaPdf(alvo.td, alvo.c);
 };
@@ -878,7 +896,7 @@ $('bZipPdf').onclick = async () => {
   if(!st.emp) return;
   const mes = st.cMes || mesAtual(), lista = st.contas.filter(c=>c.vencimento.startsWith(mes) && c.anexo);
   const nomeZip = MESES_EXT[+mes.slice(5)-1];
-  if(!lista.length) return toast(`Nenhuma conta de ${nomeMesC(mes)} tem PDF anexado.`);
+  if(!lista.length) return toast(`Nenhuma conta de ${nomeMesC(mes)} tem arquivo anexado.`);
   const b = $('bZipPdf'); b.disabled = true; b.textContent = 'Gerando zip…';
   try{
     await carregarJSZip();
@@ -888,13 +906,13 @@ $('bZipPdf').onclick = async () => {
         const r = await fetch(ANEXO_URL(c.id), { credentials:'same-origin' }); if(!r.ok) throw new Error(r.status);
         let base = nomeArquivo(c.recebedor); const k = base.toLowerCase(), n = (usados.get(k)||0) + 1; usados.set(k, n);
         if(n > 1) base += ` (${n})`;                       // dois lançamentos com o mesmo nome
-        zip.file(base + '.pdf', await r.arrayBuffer());
+        zip.file(base + '.' + extAnexo(c), await r.arrayBuffer());
       }catch(e){ falhas.push(c.recebedor); }
     }
     const blob = await zip.generateAsync({ type:'blob' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomeZip + '.zip'; document.body.append(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
-    toast(`${nomeZip}.zip: ${lista.length - falhas.length} PDF(s)` + (falhas.length ? ` · não consegui baixar: ${falhas.join(', ')}` : ''));
+    toast(`${nomeZip}.zip: ${lista.length - falhas.length} arquivo(s)` + (falhas.length ? ` · não consegui baixar: ${falhas.join(', ')}` : ''));
   }catch(err){ falha(err); }
   b.disabled = false; b.textContent = 'Exportar zip';
 };
@@ -903,7 +921,7 @@ $('bZipPdf').onclick = async () => {
 const valorNome = v => (Math.round(v*100)/100).toFixed(2).replace('.', ',');
 const nomePadrao = c => `${String(c.recebedor).replace(/[_\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase()}_${valorNome(c.valor)}_${c.vencimento.slice(8)}_${c.vencimento.slice(5,7)}_${c.vencimento.slice(0,4)}`;
 function lerNomePadrao(arq){
-  const base = String(arq).replace(/\.pdf$/i,'').trim(), p = base.split('_').map(x=>x.trim());
+  const base = String(arq).replace(/\.(pdf|png|jpe?g|webp|gif|heic)$/i,'').trim(), p = base.split('_').map(x=>x.trim());
   if(p.length < 5) return null;
   const [dd, mm, aa] = p.slice(-3), valor = lerValor(p[p.length-4]), benef = p.slice(0,-4).join(' ').trim();
   const iso = /^\d{4}$/.test(aa) && /^\d{1,2}$/.test(mm) && /^\d{1,2}$/.test(dd) ? `${aa}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}` : null;
@@ -919,11 +937,12 @@ function desenharPasta(){
   const g = $('cPastaG'); if(!g || st.cVista!=='pasta') return;
   const mes = st.cMes || mesAtual(), doMes = st.contas.filter(c=>c.vencimento.startsWith(mes)).sort((a,b)=>a.vencimento.localeCompare(b.vencimento)||a.recebedor.localeCompare(b.recebedor));
   const com = doMes.filter(c=>c.anexo), sem = doMes.filter(c=>!c.anexo);
-  $('cPastaInfo').textContent = `${nomeMesC(mes)} · ${com.length} arquivo(s)${sem.length ? ` · ${sem.length} conta(s) sem PDF` : ''}`;
+  $('cPastaInfo').textContent = `${nomeMesC(mes)} · ${com.length} arquivo(s)${sem.length ? ` · ${sem.length} conta(s) sem arquivo` : ''}`;
+  const icone = c => extAnexo(c)==='pdf' || !c.anexo ? ic : ic.replace('#d93025','#1a73e8').replace('>PDF<','>'+extAnexo(c).toUpperCase()+'<');
   const ic = '<svg viewBox="0 0 40 48" class="pdfic"><path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="var(--card)" stroke="currentColor" stroke-width="2"/><path d="M26 2v10h10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="28" width="22" height="11" rx="2" fill="#d93025"/><text x="17" y="36.5" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">PDF</text></svg>';
-  g.innerHTML = (com.length || sem.length ? '' : '<div class="cvazio">Pasta vazia. Arraste os PDFs aqui.</div>')
-    + com.map(c=>`<a class="arq" href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="${esc(nomePadrao(c))}.pdf\n${esc(c.recebedor)} · ${brl(c.valor)} · ${dataBRc(c.vencimento)}${c.pago?' · paga':''}">${ic}<span>${esc(nomePadrao(c))}.pdf</span>${c.pago?'<i class="arqpg">paga</i>':''}</a>`).join('')
-    + sem.map(c=>`<button type="button" class="arq vazio" data-sem="${c.id}" title="Anexar o PDF desta conta">${ic}<span>${esc(nomePadrao(c))}.pdf</span><i>sem PDF · clique para anexar</i></button>`).join('');
+  g.innerHTML = (com.length || sem.length ? '' : '<div class="cvazio">Pasta vazia. Arraste os PDFs ou imagens aqui.</div>')
+    + com.map(c=>`<a class="arq" href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="${esc(nomePadrao(c))}.${extAnexo(c)}\n${esc(c.recebedor)} · ${brl(c.valor)} · ${dataBRc(c.vencimento)}${c.pago?' · paga':''}">${icone(c)}<span>${esc(nomePadrao(c))}.${extAnexo(c)}</span>${c.pago?'<i class="arqpg">paga</i>':''}</a>`).join('')
+    + sem.map(c=>`<button type="button" class="arq vazio" data-sem="${c.id}" title="Anexar o arquivo desta conta">${ic}<span>${esc(nomePadrao(c))}</span><i>sem arquivo · clique para anexar</i></button>`).join('');
   g.querySelectorAll('[data-sem]').forEach(b=>b.onclick=()=>{ const c = st.contas.find(x=>x.id===b.dataset.sem); if(!c) return;
     pdfConta = { c, td: document.createElement('td') }; $('pdfFile').click(); });
 }
@@ -933,20 +952,19 @@ async function subirNaPasta(files){
   if(!st.emp || !files.length) return;
   const ruins = [], feitos = []; let ultimoMes = null;
   for(const f of files){
-    if(!/\.pdf$/i.test(f.name) && f.type!=='application/pdf'){ ruins.push(`${f.name} (não é PDF)`); continue; }
-    if(f.size > 3*1024*1024){ ruins.push(`${f.name} (maior que 3 MB)`); continue; }
+    if(!/\.(pdf|png|jpe?g|webp|gif|heic)$/i.test(f.name) && !/^image\/|application\/pdf/.test(f.type)){ ruins.push(`${f.name} (não é PDF nem imagem)`); continue; }
     const d = lerNomePadrao(f.name); if(!d){ ruins.push(`${f.name} (nome fora do padrão)`); continue; }
     try{
       // conta igual já lançada sem PDF: só anexa
       let c = st.contas.find(x=>!x.anexo && x.vencimento===d.vencimento && Math.abs(x.valor-d.valor)<0.005 && chaveNome(x.recebedor)===chaveNome(d.recebedor));
       if(!c){ const r = await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:[d]}}); c = r[0]; st.contas.push(c); }
-      const a = await api('anexos?conta='+c.id, {method:'POST', body:{ nome:f.name, dados: await paraBase64(f) }}); c.anexo = a.anexo;
+      const a = await api('anexos?conta='+c.id, {method:'POST', body: await prepararAnexo(f)}); c.anexo = a.anexo;
       feitos.push(c); ultimoMes = d.vencimento.slice(0,7);
     }catch(err){ ruins.push(`${f.name} (${err.message})`); }
   }
   if(ultimoMes && !feitos.some(c=>c.vencimento.startsWith(st.cMes))) st.cMes = ultimoMes;
   desenharContas(); desenharCalendario();
-  if(ruins.length) await confirmar(`${feitos.length} arquivo(s) na pasta · ${ruins.length} não entraram`, ruins.join('\n') + '\n\nO nome precisa ser BENEFICIARIO_VALOR_DD_MM_AAAA, ex.: COVELI_219,84_01_12_2026.pdf', 'Ok');
+  if(ruins.length) await confirmar(`${feitos.length} arquivo(s) na pasta · ${ruins.length} não entraram`, ruins.join('\n') + '\n\nO nome precisa ser BENEFICIARIO_VALOR_DD_MM_AAAA, ex.: COVELI_219,84_01_12_2026.pdf (ou .jpg / .png)', 'Ok');
   else toast(`${feitos.length} arquivo(s) na pasta e em Contas a pagar`);
 }
 $('bPastaAdd').onclick = () => $('pastaFile').click();

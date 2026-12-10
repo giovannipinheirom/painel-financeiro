@@ -150,10 +150,10 @@
       <div class="cmeses" id="cMeses"></div>
       <div class="seg csub" id="cSub"><button type="button" data-v="planilha" class="on">Planilha</button><button type="button" data-v="pasta">Pasta</button></div>
       <div class="cpasta" id="cPasta" hidden>
-        <input type="file" id="pastaFile" accept="application/pdf,.pdf" multiple hidden>
+        <input type="file" id="pastaFile" accept="application/pdf,.pdf,image/*" multiple hidden>
         <div class="cpastah"><span id="cPastaInfo"></span><button class="btn sm primary" id="bPastaAdd" type="button">Adicionar arquivos</button></div>
         <div class="cpastag" id="cPastaG"></div>
-        <small class="hint">Arraste os PDFs para esta pasta com o nome no padrão <b>BENEFICIARIO_VALOR_DD_MM_AAAA</b> (ex.: <code>COVELI_219,84_01_12_2026.pdf</code>): cada arquivo vira uma conta a pagar com esse beneficiário, valor e vencimento. Se a conta já existir sem PDF, o arquivo é anexado a ela. E todo PDF anexado na planilha aparece aqui com o nome no mesmo padrão.</small>
+        <small class="hint">Arraste os PDFs ou imagens (JPG, PNG, WebP) para esta pasta com o nome no padrão <b>BENEFICIARIO_VALOR_DD_MM_AAAA</b> (ex.: <code>COVELI_219,84_01_12_2026.pdf</code>): cada arquivo vira uma conta a pagar com esse beneficiário, valor e vencimento. Se a conta já existir sem PDF, o arquivo é anexado a ela. E todo PDF anexado na planilha aparece aqui com o nome no mesmo padrão.</small>
       </div>
       <div class="cgrid">
         <div class="cplan">
@@ -166,8 +166,8 @@
         </div>
         <aside class="cconf" id="cConf"></aside>
       </div>
-      <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
-      <small class="hint">Cada mês é uma aba, como na planilha de controle. Ao lado, a conferência mostra o que foi pago no mês anterior, semana a semana, e marca o que ainda não apareceu neste mês. Cada alteração salva sozinha e já aparece no calendário do cliente. Anexe o PDF do boleto ou da nota (até 3 MB).</small>
+      <input type="file" id="pdfFile" accept="application/pdf,.pdf,image/*" hidden>
+      <small class="hint">Cada mês é uma aba, como na planilha de controle. Ao lado, a conferência mostra o que foi pago no mês anterior, semana a semana, e marca o que ainda não apareceu neste mês. Cada alteração salva sozinha e já aparece no calendário do cliente. Anexe o PDF ou a foto do boleto ou da nota (até 3 MB; fotos maiores são reduzidas sozinhas).</small>
     </div>
     <div class="ctrbox" id="contratosBox" hidden>
       <div class="cbh"><h3>Contratos</h3><span class="cbs" id="ctrResumo"></span><button class="btn sm primary" id="bNovoCtr" type="button">+ Novo contrato</button></div>

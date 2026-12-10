@@ -1084,7 +1084,7 @@ function abrirDia(iso){
   const l = CAL_ITENS.filter(x=>x.vencimento===iso).sort((a,b)=>b.valor-a.valor);
   if(!l.length) return;
   const d = new Date(iso+'T12:00:00'), tot = l.reduce((t,x)=>t+x.valor,0);
-  const tipo = x => (x.empresa ? esc(x.empresa)+' · ' : '') + (x.tipo==='contrato' ? 'Parcela de contrato' : x.tipo==='repasse' ? 'Repasses a fornecedores' : x.anexo ? 'Conta · PDF anexado' : 'Conta');
+  const tipo = x => (x.empresa ? esc(x.empresa)+' · ' : '') + (x.tipo==='contrato' ? 'Parcela de contrato' : x.tipo==='repasse' ? 'Repasses a fornecedores' : x.anexo ? 'Conta · arquivo anexado' : 'Conta');
   let m = $('mDia');
   if(!m){ m=document.createElement('div'); m.className='modal'; m.id='mDia'; document.body.append(m);
     m.addEventListener('click', e=>{ if(e.target===m || e.target.closest('[data-fechar]')) fecharDia(); });
@@ -1093,7 +1093,7 @@ function abrirDia(iso){
     <div class="diah"><div><h2>${d.getDate()} de ${MESES_LONGO[d.getMonth()]}</h2><p class="s">${DIAS_LONGO[d.getDay()]} · ${l.length} item(ns) · ${brl(tot)}</p></div>
       <button class="xfech" type="button" data-fechar aria-label="Fechar">×</button></div>
     <div class="dlist">${l.map((x,i)=>`<div class="ditem ${x.tipo||'conta'}"${x.cor?` style="border-left-color:${esc(x.cor)}"`:''}><div class="dinfo"><b>${esc(x.recebedor)}</b><span>${tipo(x)}</span></div><div class="dval">${brl(x.valor)}</div>
-      ${x.anexo ? `<div class="dacts"><button class="btn sm primary" type="button" data-ver="${i}">Ver PDF</button><a class="btn sm" href="${ANEXO_URL(x.id)}" target="_blank" rel="noopener">Abrir em nova aba</a></div>` : ''}</div>`).join('')}</div>
+      ${x.anexo ? `<div class="dacts"><button class="btn sm primary" type="button" data-ver="${i}">Ver anexo</button><a class="btn sm" href="${ANEXO_URL(x.id)}" target="_blank" rel="noopener">Abrir em nova aba</a></div>` : ''}</div>`).join('')}</div>
     <div class="dview" hidden><div class="dvh"><b></b><button class="btn sm" type="button" data-fecharpdf>Fechar PDF</button></div><iframe title="PDF anexado"></iframe></div>
   </div>`;
   m.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{ const x=l[+b.dataset.ver], v=m.querySelector('.dview');
