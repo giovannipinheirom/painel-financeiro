@@ -414,7 +414,7 @@ function desenharContas(){
   const hoje=hojeISO(); resumoContas();
   st.cMes = st.cMes || mesAtual();
   const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes));
-  desenharAbasMeses(); desenharConferencia();
+  desenharAbasMeses(); desenharConferencia(); desenharPasta();
   if(!$('nData').value || !$('nData').value.startsWith(st.cMes)) $('nData').value = st.cMes===hoje.slice(0,7) ? hoje : st.cMes+'-01';
   totalContasMes();
   if(!doMes.length) tb.innerHTML=`<tr><td colspan="7" style="color:var(--muted);padding:14px 8px">Nenhuma conta em ${nomeMesC(st.cMes)}. Adicione na linha acima, use "Colar do Excel" ou inclua as do mês anterior pela conferência ao lado.</td></tr>`;
@@ -898,3 +898,59 @@ $('bZipPdf').onclick = async () => {
   }catch(err){ falha(err); }
   b.disabled = false; b.textContent = 'Exportar zip';
 };
+
+/* ---------- contas a pagar: sub-aba "Pasta" (cada PDF = uma conta; nome BENEFICIARIO_VALOR_DD_MM_AAAA) ---------- */
+const valorNome = v => (Math.round(v*100)/100).toFixed(2).replace('.', ',');
+const nomePadrao = c => `${String(c.recebedor).replace(/[_\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().toUpperCase()}_${valorNome(c.valor)}_${c.vencimento.slice(8)}_${c.vencimento.slice(5,7)}_${c.vencimento.slice(0,4)}`;
+function lerNomePadrao(arq){
+  const base = String(arq).replace(/\.pdf$/i,'').trim(), p = base.split('_').map(x=>x.trim());
+  if(p.length < 5) return null;
+  const [dd, mm, aa] = p.slice(-3), valor = lerValor(p[p.length-4]), benef = p.slice(0,-4).join(' ').trim();
+  const iso = /^\d{4}$/.test(aa) && /^\d{1,2}$/.test(mm) && /^\d{1,2}$/.test(dd) ? `${aa}-${mm.padStart(2,'0')}-${dd.padStart(2,'0')}` : null;
+  const ok = iso && !isNaN(new Date(iso+'T12:00:00Z')) && new Date(iso+'T12:00:00Z').toISOString().slice(0,10)===iso;
+  if(!ok || isNaN(valor) || !benef) return null;
+  return { recebedor:benef.slice(0,120), valor, vencimento:iso };
+}
+st.cVista = 'planilha';
+$('cSub').addEventListener('click', e=>{ const b = e.target.closest('[data-v]'); if(!b) return; st.cVista = b.dataset.v;
+  [...$('cSub').children].forEach(x=>x.classList.toggle('on', x===b)); $('cPasta').hidden = st.cVista!=='pasta';
+  document.querySelector('#contasBox .cgrid').hidden = st.cVista==='pasta'; desenharPasta(); });
+function desenharPasta(){
+  const g = $('cPastaG'); if(!g || st.cVista!=='pasta') return;
+  const mes = st.cMes || mesAtual(), doMes = st.contas.filter(c=>c.vencimento.startsWith(mes)).sort((a,b)=>a.vencimento.localeCompare(b.vencimento)||a.recebedor.localeCompare(b.recebedor));
+  const com = doMes.filter(c=>c.anexo), sem = doMes.filter(c=>!c.anexo);
+  $('cPastaInfo').textContent = `${nomeMesC(mes)} · ${com.length} arquivo(s)${sem.length ? ` · ${sem.length} conta(s) sem PDF` : ''}`;
+  const ic = '<svg viewBox="0 0 40 48" class="pdfic"><path d="M4 2h22l10 10v32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="var(--card)" stroke="currentColor" stroke-width="2"/><path d="M26 2v10h10" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="28" width="22" height="11" rx="2" fill="#d93025"/><text x="17" y="36.5" font-size="7.5" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">PDF</text></svg>';
+  g.innerHTML = (com.length || sem.length ? '' : '<div class="cvazio">Pasta vazia. Arraste os PDFs aqui.</div>')
+    + com.map(c=>`<a class="arq" href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="${esc(nomePadrao(c))}.pdf\n${esc(c.recebedor)} · ${brl(c.valor)} · ${dataBRc(c.vencimento)}${c.pago?' · paga':''}">${ic}<span>${esc(nomePadrao(c))}.pdf</span>${c.pago?'<i class="arqpg">paga</i>':''}</a>`).join('')
+    + sem.map(c=>`<button type="button" class="arq vazio" data-sem="${c.id}" title="Anexar o PDF desta conta">${ic}<span>${esc(nomePadrao(c))}.pdf</span><i>sem PDF · clique para anexar</i></button>`).join('');
+  g.querySelectorAll('[data-sem]').forEach(b=>b.onclick=()=>{ const c = st.contas.find(x=>x.id===b.dataset.sem); if(!c) return;
+    pdfConta = { c, td: document.createElement('td') }; $('pdfFile').click(); });
+}
+// o anexo pela pasta (contas sem PDF) também atualiza a pasta
+$('pdfFile').addEventListener('change', ()=>setTimeout(()=>{ if(st.cVista==='pasta') setTimeout(desenharPasta, 1500); }, 0));
+async function subirNaPasta(files){
+  if(!st.emp || !files.length) return;
+  const ruins = [], feitos = []; let ultimoMes = null;
+  for(const f of files){
+    if(!/\.pdf$/i.test(f.name) && f.type!=='application/pdf'){ ruins.push(`${f.name} (não é PDF)`); continue; }
+    if(f.size > 3*1024*1024){ ruins.push(`${f.name} (maior que 3 MB)`); continue; }
+    const d = lerNomePadrao(f.name); if(!d){ ruins.push(`${f.name} (nome fora do padrão)`); continue; }
+    try{
+      // conta igual já lançada sem PDF: só anexa
+      let c = st.contas.find(x=>!x.anexo && x.vencimento===d.vencimento && Math.abs(x.valor-d.valor)<0.005 && chaveNome(x.recebedor)===chaveNome(d.recebedor));
+      if(!c){ const r = await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:[d]}}); c = r[0]; st.contas.push(c); }
+      const a = await api('anexos?conta='+c.id, {method:'POST', body:{ nome:f.name, dados: await paraBase64(f) }}); c.anexo = a.anexo;
+      feitos.push(c); ultimoMes = d.vencimento.slice(0,7);
+    }catch(err){ ruins.push(`${f.name} (${err.message})`); }
+  }
+  if(ultimoMes && !feitos.some(c=>c.vencimento.startsWith(st.cMes))) st.cMes = ultimoMes;
+  desenharContas(); desenharCalendario();
+  if(ruins.length) await confirmar(`${feitos.length} arquivo(s) na pasta · ${ruins.length} não entraram`, ruins.join('\n') + '\n\nO nome precisa ser BENEFICIARIO_VALOR_DD_MM_AAAA, ex.: COVELI_219,84_01_12_2026.pdf', 'Ok');
+  else toast(`${feitos.length} arquivo(s) na pasta e em Contas a pagar`);
+}
+$('bPastaAdd').onclick = () => $('pastaFile').click();
+$('pastaFile').onchange = e => { const fs = [...e.target.files]; e.target.value=''; subirNaPasta(fs); };
+['dragover','dragenter'].forEach(t=>$('cPasta').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); $('cPasta').classList.add('over'); }));
+['dragleave','drop'].forEach(t=>$('cPasta').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); if(t==='drop' || !$('cPasta').contains(e.relatedTarget)) $('cPasta').classList.remove('over'); }));
+$('cPasta').addEventListener('drop', e=>subirNaPasta([...e.dataTransfer.files]));

@@ -1962,3 +1962,18 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .cplan .ctab{min-width:640px}
 .cplan .ctab td:first-child,.cplan .ctab th:first-child{min-width:170px}
 .ctab th.cchk,.ctab td.cchk{width:58px}
+
+/* contas: sub-aba Pasta */
+.csub{display:inline-flex;margin:0 0 12px}
+.csub button{border:0;cursor:pointer;font:inherit;font-size:13px}
+.cpasta{border:2px dashed var(--line);border-radius:16px;padding:12px 14px;min-height:260px;transition:border-color .2s,background .2s}
+.cpasta.over{border-color:var(--tint);background:var(--tint-cl)}
+.cpastah{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:13px;color:var(--muted)}
+.cpastag{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.arq{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:12px;border:0;background:transparent;font:inherit;color:var(--ink);text-align:center;cursor:pointer;text-decoration:none;position:relative}
+.arq:hover{background:var(--tint-cl)}
+.arq .pdfic{width:40px;height:48px;color:var(--muted)}
+.arq span{font-size:11.5px;line-height:1.3;word-break:break-all;max-width:100%}
+.arq i{font-style:normal;font-size:10.5px;color:var(--muted)}
+.arq.vazio{opacity:.5}.arq.vazio .pdfic rect{fill:#aeaeb2}
+.arq .arqpg{color:var(--pos);font-weight:600}
