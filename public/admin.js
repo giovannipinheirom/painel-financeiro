@@ -404,6 +404,11 @@ function desenharAbasMeses(){
   box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ st.cMes = b.dataset.m; desenharContas(); });
   const on = box.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest', inline:'center'});
 }
+function totalContasMes(){
+  const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes)); if(!doMes.length){ $('cTotal').textContent=''; return; }
+  const soma = l => brl(l.reduce((t,c)=>t+c.valor,0)), pg = doMes.filter(c=>c.pago), inc = doMes.filter(c=>c.incluido && !c.pago), nada = doMes.filter(c=>!c.incluido && !c.pago);
+  $('cTotal').innerHTML = `${doMes.length} conta(s) em ${nomeMesC(st.cMes)} · total ${soma(doMes)}<br><span class="ctpg">pagas ${pg.length} (${soma(pg)})</span> · <span class="ctinc">no banco, a pagar ${inc.length} (${soma(inc)})</span> · <span class="ctnada">não incluídas ${nada.length} (${soma(nada)})</span>`;
+}
 function desenharContas(){
   const tb=$('cLista'); tb.innerHTML=''; ordenarContas();
   const hoje=hojeISO(); resumoContas();
@@ -411,13 +416,19 @@ function desenharContas(){
   const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes));
   desenharAbasMeses(); desenharConferencia();
   if(!$('nData').value || !$('nData').value.startsWith(st.cMes)) $('nData').value = st.cMes===hoje.slice(0,7) ? hoje : st.cMes+'-01';
-  $('cTotal').textContent = doMes.length ? `${doMes.length} conta(s) em ${nomeMesC(st.cMes)} · total ${brl(doMes.reduce((t,c)=>t+c.valor,0))}` : '';
-  if(!doMes.length) tb.innerHTML=`<tr><td colspan="5" style="color:var(--muted);padding:14px 8px">Nenhuma conta em ${nomeMesC(st.cMes)}. Adicione na linha acima, use "Colar do Excel" ou inclua as do mês anterior pela conferência ao lado.</td></tr>`;
+  totalContasMes();
+  if(!doMes.length) tb.innerHTML=`<tr><td colspan="7" style="color:var(--muted);padding:14px 8px">Nenhuma conta em ${nomeMesC(st.cMes)}. Adicione na linha acima, use "Colar do Excel" ou inclua as do mês anterior pela conferência ao lado.</td></tr>`;
   for(const c of doMes){
     const tr=document.createElement('tr'); tr.className = c.vencimento<hoje ? 'pass' : '';
-    tr.innerHTML = `<td><input maxlength="120"></td><td class="cv2"><input inputmode="decimal"></td><td class="cd2"><input type="date"></td><td class="cpdf"></td><td class="ca"><button class="x" title="Apagar conta" type="button">×</button></td>`;
+    tr.innerHTML = `<td><input maxlength="120"></td><td class="cv2"><input inputmode="decimal"></td><td class="cd2"><input type="date"></td><td class="cchk"><label class="chkc inc" title="Incluída no banco"><input type="checkbox" data-k="incluido"></label></td><td class="cchk"><label class="chkc pg" title="Paga"><input type="checkbox" data-k="pago"></label></td><td class="cpdf"></td><td class="ca"><button class="x" title="Apagar conta" type="button">×</button></td>`;
     celulaPdf(tr.querySelector('.cpdf'), c);
-    const [iR,iV,iD] = tr.querySelectorAll('input');
+    const [iR,iV,iD] = tr.querySelectorAll('input:not([type=checkbox])');
+    tr.classList.toggle('cpaga', !!c.pago);
+    tr.querySelectorAll('input[type=checkbox]').forEach(cb=>{ cb.checked = !!c[cb.dataset.k];
+      cb.onchange = async () => { const k = cb.dataset.k, v = cb.checked, body = { [k]: v };
+        if(k==='pago' && v && !c.incluido){ body.incluido = true; tr.querySelector('[data-k=incluido]').checked = true; }   // paga implica incluída
+        try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body})); tr.classList.toggle('cpaga', !!c.pago); totalContasMes(); }
+        catch(e){ cb.checked = !v; falha(e); } }; });
     iR.value=c.recebedor; iV.value=brl2(c.valor); iD.value=c.vencimento;
     const salvar = async () => {
       const novo={ recebedor:iR.value.trim(), valor:lerValor(iV.value), vencimento:iD.value };
@@ -836,14 +847,15 @@ $('ctrlFile').onchange = async e => {
       const g = XLSX.utils.sheet_to_json(corrigirRef(wb.Sheets[nome]), {header:1, raw:true, defval:null});
       const hi = g.findIndex(r=>r && r.some(x=>/favorecido|fornecedor|recebedor/i.test(String(x||''))) && r.some(x=>/valor/i.test(String(x||''))));
       if(hi<0) continue;
-      const H = g[hi].map(x=>norm(String(x||''))), iN = H.findIndex(h=>/favorecido|fornecedor|recebedor/.test(h)), iV = H.findIndex(h=>h.startsWith('valor')), iD = H.findIndex(h=>/vencimento|data/.test(h));
+      const H = g[hi].map(x=>norm(String(x||''))), iN = H.findIndex(h=>/favorecido|fornecedor|recebedor/.test(h)), iV = H.findIndex(h=>h.startsWith('valor')), iD = H.findIndex(h=>/vencimento|data/.test(h)), iS = H.findIndex(h=>h.startsWith('status'));
       if(iN<0 || iV<0 || iD<0) continue;
       let n = 0;
       for(const r of g.slice(hi+1)){ if(!r) continue;
         const nomeR = String(r[iN]||'').trim(), v = typeof r[iV]==='number' ? r[iV] : lerValor(String(r[iV]||'').replace(/R\$\s*/,'').trim());
         const d = typeof r[iD]==='number' ? new Date(Date.UTC(1899,11,30)+r[iD]*864e5).toISOString().slice(0,10) : lerData(String(r[iD]||'').trim());
         if(!nomeR || isNaN(v) || !d) continue;
-        itens.push({ recebedor:nomeR.slice(0,120), valor:Math.round(v*100)/100, vencimento:d }); n++; }
+        const stt = iS>=0 ? norm(String(r[iS]||'')) : '', pago = /\bpag[oa]s?\b|quitad|liquidad/.test(stt), inc = pago || /inclu|agend/.test(stt);
+        itens.push({ recebedor:nomeR.slice(0,120), valor:Math.round(v*100)/100, vencimento:d, incluido:inc, pago }); n++; }
       if(n) abas.push(`${nome} (${n})`);
     }
     const ja = new Set(st.contas.map(c=>chaveNome(c.recebedor)+'|'+c.valor.toFixed(2)+'|'+c.vencimento));
@@ -853,4 +865,36 @@ $('ctrlFile').onchange = async e => {
     for(let i=0;i<novos.length;i+=1000){ const r=await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:novos.slice(i,i+1000)}}); st.contas.push(...r); }
     desenharContas(); desenharCalendario(); toast(`${novos.length} conta(s) importada(s)`);
   }catch(err){ falha(err); }
+};
+
+// exportar zip: os PDFs anexados às contas do mês da aba, cada um com o nome do lançamento; o zip leva o nome do mês (ex.: DEZEMBRO)
+function carregarJSZip(){
+  if(window.JSZip) return Promise.resolve();
+  return new Promise((ok, erro)=>{ const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = ok; s.onerror = () => erro(new Error('Não consegui carregar o gerador de zip. Recarregue a página.')); document.head.append(s); });
+}
+const MESES_EXT = ['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+const nomeArquivo = t => String(t||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,100) || 'conta';
+$('bZipPdf').onclick = async () => {
+  if(!st.emp) return;
+  const mes = st.cMes || mesAtual(), lista = st.contas.filter(c=>c.vencimento.startsWith(mes) && c.anexo);
+  const nomeZip = MESES_EXT[+mes.slice(5)-1];
+  if(!lista.length) return toast(`Nenhuma conta de ${nomeMesC(mes)} tem PDF anexado.`);
+  const b = $('bZipPdf'); b.disabled = true; b.textContent = 'Gerando zip…';
+  try{
+    await carregarJSZip();
+    const zip = new JSZip(), usados = new Map(), falhas = [];
+    for(const c of lista){
+      try{
+        const r = await fetch(ANEXO_URL(c.id), { credentials:'same-origin' }); if(!r.ok) throw new Error(r.status);
+        let base = nomeArquivo(c.recebedor); const k = base.toLowerCase(), n = (usados.get(k)||0) + 1; usados.set(k, n);
+        if(n > 1) base += ` (${n})`;                       // dois lançamentos com o mesmo nome
+        zip.file(base + '.pdf', await r.arrayBuffer());
+      }catch(e){ falhas.push(c.recebedor); }
+    }
+    const blob = await zip.generateAsync({ type:'blob' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomeZip + '.zip'; document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+    toast(`${nomeZip}.zip: ${lista.length - falhas.length} PDF(s)` + (falhas.length ? ` · não consegui baixar: ${falhas.join(', ')}` : ''));
+  }catch(err){ falha(err); }
+  b.disabled = false; b.textContent = 'Exportar zip';
 };

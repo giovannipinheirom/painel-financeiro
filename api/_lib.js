@@ -15,7 +15,7 @@ export class HttpError extends Error {
 
 // Cria as tabelas na primeira chamada (não precisa rodar SQL na mão).
 let pronto = null;
-const VERSAO_BANCO = 14;
+const VERSAO_BANCO = 15;
 async function migrar() {
   try {
     const [v] = await sql`select v from esquema_versao limit 1`;
@@ -165,6 +165,9 @@ async function criarTabelas() {
     cifrado text not null,
     atualizado_em timestamptz not null default now()
   )`;
+  // v15: contas a pagar com conferência: incluída no banco (agendada) e paga
+  await sql`alter table contas_pagar add column if not exists incluido boolean not null default false`;
+  await sql`alter table contas_pagar add column if not exists pago boolean not null default false`;
   // v14: parcelas de entrada dos contratos (numeradas à parte das parcelas mensais)
   await sql`alter table contrato_parcelas add column if not exists entrada boolean not null default false`;
   // v6: PDF anexado a uma conta a pagar (boleto, nota etc.)

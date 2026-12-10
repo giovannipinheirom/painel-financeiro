@@ -145,14 +145,14 @@
     </div>
     <div class="contasbox" id="contasBox" hidden>
       <div class="cbh"><h3>Contas a pagar</h3><span class="cbs" id="cbResumo"></span>
-        <button class="btn sm" id="bImpCtrl" type="button">Importar planilha de controle</button><button class="btn sm" id="bColar" type="button">Colar do Excel</button>
+        <button class="btn sm" id="bZipPdf" type="button">Exportar zip</button><button class="btn sm" id="bImpCtrl" type="button">Importar planilha de controle</button><button class="btn sm" id="bColar" type="button">Colar do Excel</button>
         <input type="file" id="ctrlFile" accept=".xlsx,.xlsm,.xls,.xlsb" hidden></div>
       <div class="cmeses" id="cMeses"></div>
       <div class="cgrid">
         <div class="cplan">
           <table class="ctab">
-            <thead><tr><th>Recebedor</th><th class="cv2">Valor (R$)</th><th class="cd2">Vencimento</th><th class="cpdf">PDF</th><th class="ca"></th></tr></thead>
-            <tbody><tr class="novo"><td><input id="nRec" maxlength="120" placeholder="Nome do recebedor"></td><td class="cv2"><input id="nVal" inputmode="decimal" placeholder="0,00"></td><td class="cd2"><input id="nData" type="date"></td><td class="cpdf"><small class="hint" style="margin:0">depois de adicionar</small></td><td class="ca"><button class="btn sm primary" id="bAddConta" type="button">+<span class="lbl"> Adicionar</span></button></td></tr></tbody>
+            <thead><tr><th>Recebedor</th><th class="cv2">Valor (R$)</th><th class="cd2">Vencimento</th><th class="cchk" title="Incluída / agendada no banco">No banco</th><th class="cchk">Pago</th><th class="cpdf">PDF</th><th class="ca"></th></tr></thead>
+            <tbody><tr class="novo"><td><input id="nRec" maxlength="120" placeholder="Nome do recebedor"></td><td class="cv2"><input id="nVal" inputmode="decimal" placeholder="0,00"></td><td class="cd2"><input id="nData" type="date"></td><td class="cchk"></td><td class="cchk"></td><td class="cpdf"><small class="hint" style="margin:0">depois de adicionar</small></td><td class="ca"><button class="btn sm primary" id="bAddConta" type="button">+<span class="lbl"> Adicionar</span></button></td></tr></tbody>
           </table>
           <div class="cscroll"><table class="ctab"><tbody id="cLista"></tbody></table></div>
           <div class="ctotal" id="cTotal"></div>

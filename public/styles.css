@@ -1948,3 +1948,17 @@ button.fdrow[data-ir]:hover{background:var(--tint-cl)}
 .citem.falta{background:rgba(255,149,0,.12);box-shadow:inset 3px 0 0 #ff9500}
 .citem.ign{opacity:.55}.citem.ign em{color:var(--muted)}
 .cacts{display:flex;gap:4px;flex:none}
+/* contas: no banco / pago */
+.ctab th.cchk,.ctab td.cchk{width:72px;text-align:center}
+.chkc{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;cursor:pointer}
+.chkc input{width:17px;height:17px;cursor:pointer}
+.chkc.inc input{accent-color:#566BAF}.chkc.pg input{accent-color:#2e9e5b}
+.ctab tr.cpaga td{opacity:.62}.ctab tr.cpaga td.cchk{opacity:1}
+.ctpg{color:var(--pos)}.ctinc{color:#566BAF}
+/*escuro*/:where(:root[data-theme="dark"]) .ctinc{color:#8e9bc7}.ctnada{color:#c93400}
+/*escuro*/:where(:root[data-theme="dark"]) .ctnada{color:#fc9c7a}
+.cgrid{grid-template-columns:minmax(0,2.2fr) minmax(250px,1fr)}
+.cplan{overflow-x:auto}
+.cplan .ctab{min-width:640px}
+.cplan .ctab td:first-child,.cplan .ctab th:first-child{min-width:170px}
+.ctab th.cchk,.ctab td.cchk{width:58px}

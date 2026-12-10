@@ -1,7 +1,7 @@
 // Contas a pagar (só o consultor alimenta).
 // GET ?empresa=        contas dos últimos 90 dias em diante (&todas=1: o histórico inteiro, para a planilha do consultor)
 // POST                 {empresaId, itens:[{recebedor, valor, vencimento}]}  (ou um item solto no corpo)
-// PUT ?id=             {recebedor, valor, vencimento}
+// PUT ?id=             {recebedor, valor, vencimento}  ou só {incluido} / {pago} (marcações da conferência)
 // DELETE ?id=          apaga
 import { rota, db, exigirAdmin, corpo, texto, novoId, ID_OK, HttpError } from './_lib.js';
 
@@ -26,7 +26,7 @@ export default rota(async (req, res) => {
 
   if (req.method === 'GET') {
     if (!empresa) throw new HttpError(400, 'Informe a empresa.');
-    const linhas = await sql`select c.id, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo
+    const linhas = await sql`select c.id, c.recebedor, c.valor::float8 as valor, to_char(c.vencimento, 'YYYY-MM-DD') as vencimento, a.nome as anexo, c.incluido, c.pago
                                from contas_pagar c left join conta_anexos a on a.conta_id = c.id
                               where c.empresa_id = ${empresa} and ${req.query.todas ? sql`true` : sql`c.vencimento >= current_date - 90`}
                               order by c.vencimento, lower(c.recebedor) limit 10000`;
@@ -41,16 +41,24 @@ export default rota(async (req, res) => {
     const itens = lista.map(item);
     const [emp] = await sql`select id from empresas where id = ${b.empresaId}`;
     if (!emp) throw new HttpError(404, 'Empresa não encontrada.');
-    const linhas = itens.map(i => ({ id: novoId(12), empresa_id: b.empresaId, ...i }));
-    const r = await sql`insert into contas_pagar ${sql(linhas, 'id', 'empresa_id', 'recebedor', 'valor', 'vencimento')}
-                        returning id, recebedor, valor::float8 as valor, to_char(vencimento, 'YYYY-MM-DD') as vencimento`;
+    const linhas = itens.map((i, k) => ({ id: novoId(12), empresa_id: b.empresaId, ...i, incluido: lista[k].incluido === true, pago: lista[k].pago === true }));
+    const r = await sql`insert into contas_pagar ${sql(linhas, 'id', 'empresa_id', 'recebedor', 'valor', 'vencimento', 'incluido', 'pago')}
+                        returning id, recebedor, valor::float8 as valor, to_char(vencimento, 'YYYY-MM-DD') as vencimento, incluido, pago`;
     return res.status(201).json(r);
   }
   if (!id) throw new HttpError(400, 'Falta o id da conta.');
   if (req.method === 'PUT') {
-    const i = item(corpo(req));
+    const b = corpo(req);
+    if (b.recebedor == null && (typeof b.incluido === 'boolean' || typeof b.pago === 'boolean')) {
+      const [r] = await sql`update contas_pagar set
+          incluido = ${typeof b.incluido === 'boolean' ? b.incluido : sql`incluido`}, pago = ${typeof b.pago === 'boolean' ? b.pago : sql`pago`}
+        where id = ${id} returning id, incluido, pago`;
+      if (!r) throw new HttpError(404, 'Conta não encontrada.');
+      return res.json(r);
+    }
+    const i = item(b);
     const [r] = await sql`update contas_pagar set recebedor=${i.recebedor}, valor=${i.valor}, vencimento=${i.vencimento}
-                           where id=${id} returning id, recebedor, valor::float8 as valor, to_char(vencimento, 'YYYY-MM-DD') as vencimento`;
+                           where id=${id} returning id, recebedor, valor::float8 as valor, to_char(vencimento, 'YYYY-MM-DD') as vencimento, incluido, pago`;
     if (!r) throw new HttpError(404, 'Conta não encontrada.');
     return res.json(r);
   }
