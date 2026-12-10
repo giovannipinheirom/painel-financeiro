@@ -350,8 +350,11 @@ function desenharExtratos(){
   $('extCartBanco').innerHTML = [...new Set([...Object.keys(porB), 'bb','cora','stone','sicredi'])].map(b=>`<option value="${b}">${esc(extNomeBanco(b))}</option>`).join('');
   $('extCartInfo').textContent = Object.keys(porCart).length ? 'Carteira atual: ' + Object.entries(porCart).map(([b,x])=>`${extNomeBanco(b)} ${x.n} título(s) · ${curto(x.v)}`).join(' · ') : 'Nenhuma carteira colada ainda.';
 }
-function extSugerirPadrao(l){ const partes = l.p.split(' | ').filter(Boolean); const nome = partes.length > 1 ? partes[partes.length-1] : partes[0] || '';
-  return extLimpa(nome.replace(/\b\d{2}\/\d{2}( \d{2}:\d{2})?\b/g,'').replace(/\b\d{8,}\b/g,'')).slice(0,60); }
+// texto sugerido para a regra: o nome da outra parte (sem datas e números longos) + se é entrada ou saída,
+// para a mesma empresa pagando e recebendo não cair na mesma classificação
+function extSugerirPadrao(l){ const limpa = t => extLimpa(String(t||'').replace(/\b\d{2}\/\d{2}(\/\d{2,4})?( \d{2}:\d{2})?\b/g,'').replace(/\b\d{6,}\b/g,'').replace(/[*?]/g,' '));
+  const partes = l.p.split(' | ').map(limpa).filter(Boolean); const nome = partes.length > 1 ? partes[partes.length-1] : partes[0] || '';
+  return (nome.slice(0,60) + '*' + (l.v < 0 ? 'SAÍDA' : 'ENTRADA')).replace(/^\*/, ''); }
 
 // salvar classificação de um lançamento (com ou sem regra nova)
 $('extPend').addEventListener('click', async e=>{
@@ -439,7 +442,7 @@ async function extImportarAgora(files){
     for(const f of files){
       if(await extEhPlanilhaReferencia(f)){ await extImportarPlanilha(f); continue; }
       const x = await extLerArquivo(f), D = st.ext.D, existentes = new Set(D.lanc.map(l=>l.c));
-      if(!D.regras.some(r=>r.b===x.banco) && !await confirmar(`Nenhuma regra do ${extNomeBanco(x.banco)} nesta empresa`,
+      if(D.regras.length && !D.regras.some(r=>r.b===x.banco) && !await confirmar(`Nenhuma regra do ${extNomeBanco(x.banco)} nesta empresa`,
         `Esta empresa ainda não tem as regras de classificação do ${extNomeBanco(x.banco)} (elas vêm da planilha de referência). Se importar "${f.name}" agora, tudo entra como "A classificar". O melhor é clicar em "Importar planilha de referência" antes. Importar mesmo assim?`, 'Importar mesmo assim')){ res.push(`${f.name}: não importado`); continue; }
       const novos = x.itens.filter(i=>!existentes.has(i.c)).map(i=>({ c:i.c, b:i.b, d:i.d, p:i.p, v:i.v, m:null }));
       const sal = x.saldos.map(s=>({ ...s, o:'extrato' }));
@@ -452,7 +455,7 @@ async function extImportarAgora(files){
       res.push(`${extNomeBanco(x.banco)}: ${r.novos} novo(s)${r.repetidos?`, ${r.repetidos} já importado(s)`:''}`);
     }
     if(res.length){
-      toast(res.join(' · '));
+      toast(res.join(' · ') + (!st.ext.D.regras.length ? ' · classifique em "A classificar": cada classificação vira regra para os próximos meses' : ''));
       await carregarExtratos(); await extGerarPainel(true);
       if(ultimoImp) extAbrirPlanilha({ aba:'log', imp:ultimoImp }); }
   }catch(err){ falha(err); }
@@ -501,8 +504,8 @@ async function extGerarPainel(auto){
   if(!st.ext || !st.ext.D.lanc.length) return auto ? null : toast('Importe os extratos primeiro.');
   try{
     const D = st.ext.D, M = extMontarModelo(D), pend = M.P.pend.length;
-    const falta = !D.regras.length ? 'a empresa ainda não tem regras de classificação (importe a planilha de referência)'
-      : !D.depara.length ? 'a empresa ainda não tem o de-para das classificações (importe a planilha de referência)'
+    const falta = !D.regras.length ? 'ainda não há regras: classifique os lançamentos em "A classificar" (ou importe a planilha de referência)'
+      : !D.depara.length ? 'escolha a linha da DRE das classificações em "Classificações sem linha da DRE" (ou importe a planilha de referência)'
       : '';
     // lançamentos sem classificação não travam a atualização: ficam fora do painel e aparecem no aviso
     if(!auto && !falta && pend > Math.max(20, D.lanc.length * 0.1) && !await confirmar('Atualizar o painel?', `${pend.toLocaleString('pt-BR')} de ${D.lanc.length.toLocaleString('pt-BR')} lançamentos estão sem classificação e ficam fora do painel até serem classificados.`, 'Atualizar')) return null;
@@ -668,7 +671,7 @@ function extAbasPlanilha(){
         return [l.d, l.p, l.v, l.cls || 'A CLASSIFICAR', l.m ? 'ajuste manual' : l.reg ? `regra: "${l.reg.p}"` : 'nenhuma regra pegou', l.cls ? (l.cat===undefined ? '(sem linha da DRE)' : (norm(l.cat) ? l.cat : 'fora da DRE (//)')) : '—',
           +l.d.slice(5,7), im ? `${im.arquivo||''} · ${quando(im.criado)}` : 'antes do log']; }),
       meta:ls.map(l=>l.i||null), alerta:ls.map(l=>!l.cls), keys:ls.map(l=>l.c), ref:ls,
-      editar:{ 3:{ lista:'xlClsLista', dica:'classificação (vira ajuste manual; deixe vazio para voltar à regra)', salvar:(i, v)=>xlSalvarManual(ls[i], v) } } });
+      editar:{ 3:{ lista:'xlClsLista', dica:'classificação (cria uma regra para os próximos meses; deixe vazio para voltar à regra)', salvar:(i, v)=>xlSalvarManual(ls[i], v) } } });
   }
   const usoRegra = new Map(); for(const l of D.lanc) if(l.reg) usoRegra.set(l.reg, (usoRegra.get(l.reg)||0)+1);
   const regras = D.regras.slice().sort((a,b)=>a.b.localeCompare(b.b) || a.o-b.o);
@@ -878,6 +881,14 @@ async function xlSalvarDepara(classe, cat){
 }
 async function xlSalvarManual(l, v){
   const D = st.ext.D, antes = xlFotoCls(), cls = v ? extLimpa(v).toUpperCase() : '';
+  // classificar pelo site cria uma regra (no topo da lista do banco), para os próximos meses já virem classificados
+  const pad = extSugerirPadrao(l);
+  if(cls && pad && extPadrao(pad).test(extTextoRegra(l))){
+    if(l.m) await extApi('manual', {method:'PUT', body:{ chaves:[l.c], classe:'' }});
+    l.m = null;
+    const lista = xlRegrasDo(l.b); lista.unshift({ p:pad, c:cls });
+    return xlSalvarRegras(l.b, lista, `Regra criada ao classificar (${extNomeBanco(l.b)}): "${pad}" → ${cls}`);
+  }
   await extApi('manual', {method:'PUT', body:{ chaves:[l.c], classe:cls, texto:l.p }});
   l.m = cls || null;
   xlRecalcular(antes, cls ? `Lançamento classificado como ${cls}` : 'Lançamento voltou para a regra');
