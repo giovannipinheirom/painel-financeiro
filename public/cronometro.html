@@ -42,6 +42,13 @@ button:disabled{opacity:.4;cursor:default}
 .hist .ok{color:#2e9d5b;font-weight:600}.hist .no{color:var(--m)}
 .hist .tot{margin:10px 4px;font-size:13px;color:var(--mu)}
 .sync{font-size:12px;color:var(--mu);margin-top:10px}
+.aj{margin-top:18px;text-align:left;border:1px solid rgba(127,127,160,.25);border-radius:14px;padding:4px 14px}
+.aj summary{cursor:pointer;font-weight:600;font-size:14px;padding:10px 0;color:var(--a)}
+.aj .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(127,127,160,.15);font-size:14px}
+.aj .row b{flex-basis:100%;font-weight:600}
+.aj input{font:500 15px Inter,sans-serif;padding:7px 8px;border-radius:10px;border:1px solid rgba(127,127,160,.35);background:transparent;color:var(--tx)}
+.aj .row button{padding:7px 12px;font-size:13px;border-radius:10px}
+.aj .msg{font-size:13px;color:var(--m);min-height:18px;padding-bottom:8px}
 .done .time{background:none;color:#2e9d5b}
 </style>
 </head>
@@ -64,6 +71,7 @@ button:disabled{opacity:.4;cursor:default}
     <button class="ghost" id="bDes" hidden>↶ Desfazer: <span id="dDes"></span></button>
     <button class="ghost" id="bZer">Zerar</button>
   </div>
+  <details class="aj" id="aj" hidden><summary>Ajustar horários do almoço</summary><div id="ajL"></div><div class="msg" id="ajMsg"></div></details>
   <a class="ponto" href="https://app2.pontomais.com.br/meu-perfil" target="_blank" rel="noopener">Bater o ponto (PontoMais) ↗</a>
   <div class="log" id="log"></div>
   <div class="sync" id="sync"></div>
@@ -104,7 +112,9 @@ function tick(){
   $('bAlm').disabled=!s.ini||done;$('bAlm').textContent=s.almIni?'Terminar almoço':'Começar almoço';
   $('bHora').disabled=!s.ini||done||!!s.almIni;
   const ult=(s.desf||[]).slice(-1)[0];$('bDes').hidden=!ult;if(ult)$('dDes').textContent=NOMES[ult];
+  const sg=JSON.stringify([s.ini,s.alm,s.almIni]);if(sg!==assin){assin=sg;renderAj()}
   $('log').innerHTML=s.log.map(l=>'• '+l).join('<br>');
+  if(!done&&s.fim)s.fim=0;
   if(done&&!s.fim){s.fim=1;reg('Meta de 08:24 atingida');try{new Notification('Expediente concluído! Hora de bater o ponto.')}catch(e){}}
 }
 $('bIni').onclick=()=>{s.ini=Date.now();s.dia=hoje();reg('Início do expediente');try{Notification.requestPermission()}catch(e){}tick()};
@@ -115,6 +125,42 @@ $('bHora').onclick=()=>{const n=Date.now();s.alm.push([n-36e5,n]);marca('hora');
 $('bDes').onclick=()=>{const t=(s.desf||[]).pop();if(!t)return;
   if(t==='ini')s.almIni=null;else if(t==='fim')s.almIni=s.alm.pop()[0];else s.alm.pop();
   s.fim=0;reg('Desfeito: '+NOMES[t]);tick()};
+// ---- ajuste manual do almoço ----
+const hhmm=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const paraTs=v=>{if(!/^\d{2}:\d{2}$/.test(v||''))return null;const d=new Date(s.ini);d.setHours(+v.slice(0,2),+v.slice(3),0,0);return d.getTime()};
+const linha=(rot,a,b,acoes)=>'<div class="row"><b>'+rot+'</b><input type="time" value="'+(a?hhmm(a):'')+'">'+(b===undefined?'<span>em andamento</span>':' até <input type="time" value="'+(b?hhmm(b):'')+'">')+acoes+'</div>';
+let assin='';
+function renderAj(){
+  $('aj').hidden=!s.ini;if(!s.ini)return;
+  let h=s.alm.map((p,i)=>linha('Almoço '+(i+1),p[0],p[1],'<button class="alt" data-sv="'+i+'">Salvar</button><button class="ghost" data-rm="'+i+'">Remover</button>')).join('');
+  if(s.almIni)h+=linha('Almoço '+(s.alm.length+1),s.almIni,undefined,'<button class="alt" data-sv="aberto">Salvar</button>');
+  else h+=linha('Novo',null,null,'<button class="alt" data-sv="novo">Adicionar</button>');
+  $('ajL').innerHTML=h;
+}
+function ajErro(m){$('ajMsg').textContent=m;return false}
+function valido(a,b,ignorar){
+  const now=Date.now();
+  if(a==null||(b!==undefined&&b==null))return ajErro('Preencha os horários.');
+  if(a<s.ini)return ajErro('O almoço não pode começar antes da entrada ('+hm(s.ini)+').');
+  if(a>now||(b!==undefined&&b>now))return ajErro('O horário não pode ser no futuro.');
+  if(b!==undefined&&b<=a)return ajErro('O fim do almoço precisa ser depois do início.');
+  const fimB=b===undefined?now:b;
+  const outros=s.alm.filter((p,i)=>i!==ignorar);if(s.almIni&&ignorar!=='aberto')outros.push([s.almIni,now]);
+  if(outros.some(p=>a<p[1]&&fimB>p[0]))return ajErro('Esse horário se sobrepõe a outro almoço.');
+  return true;
+}
+$('ajL').onclick=e=>{
+  const bt=e.target.closest('button');if(!bt)return;
+  const ins=[...bt.parentNode.querySelectorAll('input')].map(i=>paraTs(i.value));
+  if(bt.dataset.rm!==undefined){const i=+bt.dataset.rm,p=s.alm[i];if(!confirm('Remover o almoço das '+hm(p[0])+' às '+hm(p[1])+'?'))return;s.alm.splice(i,1);s.desf=[];$('ajMsg').textContent='';reg('Almoço removido: '+hm(p[0])+'–'+hm(p[1]));assin='';tick();return}
+  const k=bt.dataset.sv;
+  if(k==='aberto'){if(!valido(ins[0],undefined,'aberto'))return;s.almIni=ins[0];s.desf=[];$('ajMsg').textContent='';reg('Início do almoço ajustado para '+hm(ins[0]))}
+  else{const i=k==='novo'?-1:+k;if(!valido(ins[0],ins[1],i))return;
+    if(i<0)s.alm.push([ins[0],ins[1]]);else s.alm[i]=[ins[0],ins[1]];
+    s.alm.sort((x,y)=>x[0]-y[0]);s.desf=[];$('ajMsg').textContent='';
+    reg((i<0?'Almoço adicionado: ':'Almoço ajustado: ')+hm(ins[0])+'–'+hm(ins[1]))}
+  assin='';tick();
+};
 $('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s={ini:null,alm:[],almIni:null,log:[]};save();tick()}};
 tick();setInterval(tick,1000);carregar();setInterval(()=>{if(s.ini&&!s.fim)enviar()},5*60e3);
 </script>
