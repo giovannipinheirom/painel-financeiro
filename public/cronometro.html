@@ -49,12 +49,35 @@ button:disabled{opacity:.4;cursor:default}
 .aj input{font:500 15px Inter,sans-serif;padding:7px 8px;border-radius:10px;border:1px solid rgba(127,127,160,.35);background:transparent;color:var(--tx)}
 .aj .row button{padding:7px 12px;font-size:13px;border-radius:10px}
 .aj .msg{font-size:13px;color:var(--m);min-height:18px;padding-bottom:8px}
+header .usr{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mu)}
+header .usr button{padding:7px 12px;font-size:13px;border-radius:10px}
+.login{width:100%;max-width:400px;background:var(--card);border-radius:24px;padding:30px 26px;box-shadow:0 18px 44px -16px rgba(48,24,88,.25);display:grid;gap:14px}
+.login h1{font-size:22px;letter-spacing:-.02em}.login p{color:var(--mu);font-size:14px}
+.login label,.eq label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mu)}
+.login input,.eq input,.hist select{font:500 15px Inter,sans-serif;padding:11px 12px;border-radius:12px;border:1px solid rgba(127,127,160,.35);background:transparent;color:var(--tx)}
+.err{color:var(--m);font-size:13px;min-height:18px}
+.eq{width:100%;max-width:560px;margin-top:20px;background:var(--card);border-radius:18px;padding:18px}
+.eq h3{font-size:16px;margin-bottom:4px}.eq>p{font-size:13px;color:var(--mu);margin-bottom:12px}
+.eq .p{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid rgba(127,127,160,.15);font-size:14px}
+.eq .p span{flex:1;min-width:150px}.eq .p small{color:var(--mu)}
+.eq .p button,.eq form button{padding:8px 12px;font-size:13px;border-radius:10px}
+.eq form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,160,.15)}
+.eq form .full{grid-column:1/-1}
+.hist .hh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.hist .hh h3{margin:0 0 0 4px}
 .done .time{background:none;color:#2e9d5b}
 </style>
 </head>
 <body>
-<header><img src="/img/logo.png" alt="inova com valor"><a href="/#" id="voltar">← Voltar ao painel</a></header>
-<main class="card" id="card">
+<header><img src="/img/logo.png" alt="inova com valor"><div class="usr" id="usr" hidden><span id="usrNome"></span><a href="/#" id="voltar" hidden>← Painel</a><button class="ghost" id="bSair">Sair</button></div></header>
+<form class="login" id="login" hidden>
+  <h1>Cronômetro da jornada</h1>
+  <p>Entre com o usuário e a senha que você recebeu.</p>
+  <label>Usuário<input id="lUsu" autocomplete="username" autocapitalize="none" required></label>
+  <label>Senha<input id="lSen" type="password" autocomplete="current-password" required></label>
+  <div class="err" id="lErr"></div>
+  <button type="submit" id="lBtn">Entrar</button>
+</form>
+<main class="card" id="card" hidden>
   <div class="st" id="st">Pronto para começar</div>
   <div class="time" id="tm">00:00:00</div>
   <div class="meta" id="meta">Meta: 08:24 de trabalho</div>
@@ -76,30 +99,83 @@ button:disabled{opacity:.4;cursor:default}
   <div class="log" id="log"></div>
   <div class="sync" id="sync"></div>
 </main>
-<section class="hist"><h3>Histórico</h3><div id="hist">Carregando…</div></section>
+<section class="hist" id="histBox" hidden><div class="hh"><h3>Histórico</h3><select id="hPes" hidden></select></div><div id="hist">Carregando…</div></section>
+<section class="eq" id="eq" hidden>
+  <h3>Equipe</h3>
+  <p>Logins só do cronômetro: não dão acesso ao financeiro nem ao fiscal.</p>
+  <div id="eqL"></div>
+  <form id="eqF">
+    <label>Nome<input id="eNome" required maxlength="80"></label>
+    <label>Usuário<input id="eUsu" required maxlength="40" autocapitalize="none" placeholder="ex.: maria.silva"></label>
+    <label class="full">Senha (mín. 6 caracteres)<input id="eSen" required minlength="6"></label>
+    <div class="err full" id="eErr"></div>
+    <button class="full" type="submit">Adicionar pessoa</button>
+  </form>
+</section>
 <script>
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const META=(8*60+24)*60e3,K='cronometro-ponto',$=id=>document.getElementById(id);
-let s=JSON.parse(localStorage.getItem(K)||'null')||{ini:null,alm:[],almIni:null,log:[]};
-if(s.ini&&!s.dia)s.dia=hoje();
+const META=(8*60+24)*60e3,$=id=>document.getElementById(id);
+const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
+let K,s=VAZIO(),eu=null,verPes='';
 const save=()=>{localStorage.setItem(K,JSON.stringify(s));enviar()};
-let semLogin=0;
-async function api(m,q,b){if(semLogin)throw 0;const r=await fetch('/api/agenda?jornadas=1'+(q||'').replace('?','&'),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){semLogin=1;document.querySelector('.hist').hidden=true;$('voltar').hidden=true;$('sync').textContent='';throw 0}if(!r.ok)throw 0;return r.json()}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// q: parâmetros extras, ex. '&acao=eu'. Erros com .msg vêm do servidor.
+async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||''),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&!/acao=login/.test(q||'')){mostrarLogin();throw {msg:'Sessão expirada.'}}
+  if(!r.ok)throw {msg:j.erro||'Erro. Tente de novo.'};return j}
+function mostrarLogin(){eu=null;['card','histBox','eq','usr'].forEach(i=>$(i).hidden=true);$('login').hidden=false}
+$('login').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lBtn').disabled=true;
+  try{await api('POST','&acao=login',{usuario:$('lUsu').value.trim(),senha:$('lSen').value});$('lSen').value='';await entrar()}
+  catch(x){$('lErr').textContent=x.msg||'Erro.'}$('lBtn').disabled=false};
+$('bSair').onclick=async()=>{if(eu&&eu.admin){location.href='/#';return}try{await api('POST','&acao=sair')}catch(e){}location.reload()};
+let rodando=0;
+async function entrar(){
+  try{eu=(await api('GET','&acao=eu')).eu}catch(e){eu=null}
+  if(!eu){mostrarLogin();return}
+  $('login').hidden=true;['card','histBox','usr'].forEach(i=>$(i).hidden=false);
+  $('usrNome').textContent=eu.admin?'Consultor':'Olá, '+eu.nome;$('voltar').hidden=!eu.admin;$('bSair').hidden=!!eu.admin;
+  // cada pessoa guarda o próprio cronômetro neste navegador (o do consultor herda a chave antiga)
+  K='cronometro-ponto-'+eu.id;
+  if(eu.admin&&!localStorage.getItem(K)&&localStorage.getItem('cronometro-ponto'))localStorage.setItem(K,localStorage.getItem('cronometro-ponto'));
+  s=JSON.parse(localStorage.getItem(K)||'null')||VAZIO();
+  if(s.ini&&!s.dia)s.dia=hoje();
+  if(s.dia&&s.dia!==hoje()){enviar();s=VAZIO();localStorage.setItem(K,JSON.stringify(s))}
+  assin='';verPes='';
+  if(eu.admin){$('eq').hidden=false;carregarEquipe()}
+  tick();carregar();
+  if(!rodando){rodando=1;setInterval(()=>{if(eu)tick()},1000);setInterval(()=>{if(eu&&s.ini&&!s.fim)enviar()},5*60e3)}
+}
 function trab(now){return s.ini?Math.min(META,now-s.ini-lunch(now)):0}
 async function enviar(){if(!s.ini)return;const now=Date.now(),w=trab(now);
   try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log});$('sync').textContent='Salvo no histórico às '+hm(now);carregar()}
-  catch(e){if(!semLogin)$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
-async function carregar(){try{const {dias}=await api('GET');
+  catch(e){if(eu)$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
+async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+encodeURIComponent(verPes):'');
   if(!dias.length){$('hist').textContent='Nenhum dia registrado ainda.';return}
   const tot=dias.reduce((a,d)=>a+d.trabalhado_ms,0);
-  $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td><button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
-  catch(e){if(!semLogin)$('hist').textContent='Não foi possível carregar o histórico.'}}
-async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','?dia='+d)}catch(e){}carregar()}}
+  $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td>'+(eu&&eu.admin?'<button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button>':'')+'</td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
+  catch(e){if(eu)$('hist').textContent='Não foi possível carregar o histórico.'}}
+async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','&dia='+d+(verPes?'&pessoa='+encodeURIComponent(verPes):''))}catch(e){}carregar()}}
+// ---- equipe (só consultor) ----
+async function carregarEquipe(){try{const {pessoas}=await api('GET','&acao=equipe');
+  $('eqL').innerHTML=pessoas.length?pessoas.map(p=>'<div class="p"><span><b>'+esc(p.nome)+'</b> <small>· '+esc(p.usuario)+'</small></span><button class="ghost" data-ver="'+p.id+'">Histórico</button><button class="alt" data-sen="'+p.id+'" data-n="'+esc(p.nome)+'">Nova senha</button><button class="ghost" data-rm="'+p.id+'" data-n="'+esc(p.nome)+'">Remover</button></div>').join(''):'<p style="font-size:14px;color:var(--mu)">Ninguém cadastrado ainda.</p>';
+  $('hPes').innerHTML='<option value="">Meu histórico</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+'</option>').join('');$('hPes').value=verPes;$('hPes').hidden=!pessoas.length}
+  catch(e){$('eqL').textContent=e.msg||'Erro ao carregar a equipe.'}}
+$('hPes').onchange=()=>{verPes=$('hPes').value;$('hist').textContent='Carregando…';carregar()};
+$('eqL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ver!==undefined){verPes=b.dataset.ver;$('hPes').value=verPes;carregar();$('histBox').scrollIntoView({behavior:'smooth'});return}
+  if(b.dataset.sen){const n=prompt('Nova senha para '+b.dataset.n+' (mín. 6 caracteres):');if(!n)return;
+    try{await api('POST','&acao=equipe',{id:b.dataset.sen,senha:n});alert('Senha trocada. Passe a nova senha para '+b.dataset.n+'.')}catch(x){alert(x.msg)}return}
+  if(b.dataset.rm&&confirm('Remover '+b.dataset.n+'? O login deixa de funcionar e o histórico dessa pessoa é apagado.')){
+    try{await api('DELETE','&acao=equipe&id='+encodeURIComponent(b.dataset.rm))}catch(x){alert(x.msg)}if(verPes===b.dataset.rm){verPes='';carregar()}carregarEquipe()}};
+$('eqF').onsubmit=async e=>{e.preventDefault();$('eErr').textContent='';
+  try{await api('POST','&acao=equipe',{nome:$('eNome').value.trim(),usuario:$('eUsu').value.trim().toLowerCase(),senha:$('eSen').value});
+    $('eErr').textContent='Pronto! Passe o usuário e a senha para a pessoa.';$('eqF').reset();carregarEquipe()}
+  catch(x){$('eErr').textContent=x.msg}};
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const dur=(ms,sec=true)=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms/6e4)%60,x=Math.floor(ms/1e3)%60;return [h,m].concat(sec?[x]:[]).map(n=>String(n).padStart(2,'0')).join(':')};
 const lunch=now=>s.alm.reduce((a,p)=>a+p[1]-p[0],0)+(s.almIni?now-s.almIni:0);
 const reg=t=>{s.log.push(hm(Date.now())+' · '+t);save()};
-if(s.dia&&s.dia!==hoje()){enviar();s={ini:null,alm:[],almIni:null,log:[]};localStorage.setItem(K,JSON.stringify(s))}
 function tick(){
   const now=Date.now(),L=lunch(now),w=s.ini?Math.min(META,now-s.ini-L):0,done=s.ini&&w>=META;
   $('tm').textContent=dur(w);$('br').style.width=(w/META*100)+'%';
@@ -161,8 +237,8 @@ $('ajL').onclick=e=>{
     reg((i<0?'Almoço adicionado: ':'Almoço ajustado: ')+hm(ins[0])+'–'+hm(ins[1]))}
   assin='';tick();
 };
-$('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s={ini:null,alm:[],almIni:null,log:[]};save();tick()}};
-tick();setInterval(tick,1000);carregar();setInterval(()=>{if(s.ini&&!s.fim)enviar()},5*60e3);
+$('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s=VAZIO();save();tick()}};
+entrar();
 </script>
 </body>
 </html>

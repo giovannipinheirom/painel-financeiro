@@ -292,6 +292,34 @@ export function clienteLogado(req, empId, senhaHash) {
   return igual(sig, assinarCli(empId, exp, senhaHash));
 }
 
+// ---------- sessão da equipe (só o cronômetro) ----------
+// Cookie e assinatura próprios ('eq:'), diferentes do consultor ('sessao:'): um login da equipe nunca vale
+// para o financeiro nem para o fiscal. A assinatura inclui o hash da senha: trocar a senha desconecta a pessoa.
+const assinarEq = (id, exp, senhaHash) => crypto.createHmac('sha256', SECRET).update(`eq:${id}:${exp}:${senhaHash}`).digest('base64url');
+export function abrirSessaoEquipe(req, res, id, senhaHash) {
+  if (!SECRET) throw new HttpError(500, 'Defina SESSION_SECRET nas variáveis de ambiente da Vercel.');
+  const exp = Date.now() + DIAS * 864e5;
+  res.setHeader('Set-Cookie', `eq=${id}.${exp}.${assinarEq(id, exp, senhaHash)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DIAS * 86400}${seguro(req) ? '; Secure' : ''}`);
+}
+export function fecharSessaoEquipe(req, res) {
+  res.setHeader('Set-Cookie', `eq=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${seguro(req) ? '; Secure' : ''}`);
+}
+// devolve o id gravado no cookie (ainda não conferido) ou null
+export function idSessaoEquipe(req) {
+  const [id, exp] = String(cookies(req).eq || '').split('.');
+  return id && ID_OK.test(id) && +exp > Date.now() ? id : null;
+}
+export function confereSessaoEquipe(req, senhaHash) {
+  if (!SECRET || !senhaHash) return false;
+  const [id, exp, sig] = String(cookies(req).eq || '').split('.');
+  if (!id || !exp || !sig || !(+exp > Date.now())) return false;
+  return igual(sig, assinarEq(id, exp, senhaHash));
+}
+export function ehSenhaDoConsultor(senha) {
+  const certa = process.env.ADMIN_PASSWORD || '';
+  return !!certa && igual(senha || '', certa);
+}
+
 // ---------- utilidades de resposta ----------
 export function rota(fn) {
   return async (req, res) => {

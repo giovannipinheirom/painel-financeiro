@@ -6,8 +6,9 @@ import { jornadas } from './_jornadas.js';
 const MES_OK = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export default rota(async (req, res) => {
-  exigirAdmin(req);
+  // o cronômetro tem login próprio para a equipe; tudo o mais aqui é só do consultor
   if (req.query.jornadas) return jornadas(req, res);
+  exigirAdmin(req);
   if (req.method !== 'GET') throw new HttpError(405, 'Método não permitido.');
   let mes = req.query.mes;
   if (!MES_OK.test(mes || '')) mes = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
