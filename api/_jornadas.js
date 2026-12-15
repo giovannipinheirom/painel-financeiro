@@ -5,8 +5,9 @@
 // acao=eu      GET   quem está logado
 // acao=login   POST  {usuario, senha}          entra (equipe)
 // acao=sair    POST                           sai (equipe)
-// (sem acao)   GET   [&pessoa=id]               histórico (equipe: o próprio; consultor: o seu ou o de alguém)
-//              POST  {dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos}
+// (sem acao)   GET   [&pessoa=id] [&mes=AAAA-MM]  histórico (equipe: o próprio; admin: o de qualquer um)
+//              POST  {dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos, estado:{alm:[[ini,fim]], almIni}}
+// acao=aovivo  GET   &dia=AAAA-MM-DD  (admin) o dia de cada pessoa da equipe, para o painel ao vivo
 //              DELETE &dia=AAAA-MM-DD [&pessoa=id]   (só o consultor)
 // acao=equipe  (consultor ou administrador da equipe) GET lista · POST {nome, usuario, senha} cria · POST {id, senha} troca a senha · DELETE &id= remove
 import { db, ehAdmin, corpo, HttpError, novoId, hashSenha, confereSenha, texto,
@@ -44,6 +45,8 @@ async function banco() {
     // cada pessoa tem o seu histórico; os dias já gravados ficam com o consultor
     await sql`alter table jornadas add column if not exists pessoa text not null default 'consultor'`;
     await sql`alter table jornadas add column if not exists saida timestamptz`;
+    // horários exatos dos almoços (o painel ao vivo e o relatório de pontos usam)
+    await sql`alter table jornadas add column if not exists estado jsonb`;
     await sql`alter table jornadas drop constraint if exists jornadas_pkey`;
     await sql`create unique index if not exists jornadas_pessoa_dia on jornadas (pessoa, dia)`;
     await sql`create table if not exists equipe (
@@ -131,11 +134,24 @@ export async function jornadas(req, res) {
     throw new HttpError(405, 'Método não permitido.');
   }
 
+  if (acao === 'aovivo') {
+    if (!eu.admin) throw new HttpError(403, 'Só administradores.');
+    const dia = DIA_OK.test(req.query.dia || '') ? req.query.dia : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const pessoas = await sql`select e.id, e.nome, e.admin, j.entrada, j.saida, j.almoco_ms::float8 as almoco_ms, j.trabalhado_ms::float8 as trabalhado_ms, j.estado, j.atualizado_em
+                                from equipe e left join jornadas j on j.pessoa = e.id and j.dia = ${dia}
+                               order by e.admin, lower(e.nome)`;
+    return res.json({ dia, agora: Date.now(), pessoas });
+  }
+
   // histórico: a equipe só vê e mexe no próprio; o consultor pode escolher a pessoa
   const pessoa = eu.admin && req.query.pessoa ? String(req.query.pessoa) : eu.id;
   if (req.method === 'GET') {
-    const dias = await sql`select to_char(dia, 'YYYY-MM-DD') as dia, entrada, saida, almoco_ms::float8 as almoco_ms, trabalhado_ms::float8 as trabalhado_ms, concluido, eventos
-                             from jornadas where pessoa = ${pessoa} order by dia desc limit 90`;
+    const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.mes || '') ? req.query.mes + '-01' : null;
+    const dias = mes
+      ? await sql`select to_char(dia, 'YYYY-MM-DD') as dia, entrada, saida, almoco_ms::float8 as almoco_ms, trabalhado_ms::float8 as trabalhado_ms, concluido, eventos, estado
+                    from jornadas where pessoa = ${pessoa} and dia >= ${mes}::date and dia < (${mes}::date + interval '1 month') order by dia`
+      : await sql`select to_char(dia, 'YYYY-MM-DD') as dia, entrada, saida, almoco_ms::float8 as almoco_ms, trabalhado_ms::float8 as trabalhado_ms, concluido, eventos, estado
+                    from jornadas where pessoa = ${pessoa} order by dia desc limit 90`;
     return res.json({ dias });
   }
   if (req.method === 'POST') {
@@ -144,10 +160,16 @@ export async function jornadas(req, res) {
     const quando = v => v && !isNaN(new Date(v)) ? new Date(v) : null;
     const entrada = quando(b.entrada), saida = quando(b.saida);
     const eventos = Array.isArray(b.eventos) ? b.eventos.slice(0, 50).map(x => String(x).slice(0, 80)) : [];
-    await sql`insert into jornadas (pessoa, dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos)
-              values (${eu.id}, ${b.dia}, ${entrada}, ${saida}, ${ms(b.almoco_ms)}, ${ms(b.trabalhado_ms)}, ${!!b.concluido}, ${sql.json(eventos)})
+    const num = v => Number.isFinite(+v) && +v > 0 ? Math.round(+v) : null;
+    const e = b.estado && typeof b.estado === 'object' ? b.estado : {};
+    const estado = {
+      alm: (Array.isArray(e.alm) ? e.alm : []).slice(0, 20).map(p => Array.isArray(p) ? [num(p[0]), num(p[1])] : null).filter(p => p && p[0] && p[1]),
+      almIni: num(e.almIni),
+    };
+    await sql`insert into jornadas (pessoa, dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos, estado)
+              values (${eu.id}, ${b.dia}, ${entrada}, ${saida}, ${ms(b.almoco_ms)}, ${ms(b.trabalhado_ms)}, ${!!b.concluido}, ${sql.json(eventos)}, ${sql.json(estado)})
               on conflict (pessoa, dia) do update set entrada = excluded.entrada, saida = excluded.saida, almoco_ms = excluded.almoco_ms, trabalhado_ms = excluded.trabalhado_ms,
-                concluido = excluded.concluido, eventos = excluded.eventos, atualizado_em = now()`;
+                concluido = excluded.concluido, eventos = excluded.eventos, estado = excluded.estado, atualizado_em = now()`;
     return res.json({ ok: true });
   }
   if (req.method === 'DELETE') {

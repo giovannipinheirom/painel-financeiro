@@ -65,6 +65,33 @@ header .usr button{padding:7px 12px;font-size:13px;border-radius:10px}
 .eq form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(127,127,160,.15)}
 .eq form .full{grid-column:1/-1}
 .hist .hh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.hist .hh h3{margin:0 0 0 4px}
+.vivo,.rel{width:100%;max-width:560px;margin-top:20px}
+body.adm .vivo,body.adm .rel,body.adm .eq,body.adm header{max-width:1000px}
+.tiles b span{font-size:inherit}.tiles b .pos{color:#2e9d5b}.tiles b .neg{color:var(--m)}
+.vivo .hh,.rel .hh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.vivo h3,.rel h3{font-size:18px;margin-left:4px}.vivo .res{font-size:13px;color:var(--mu)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:12px}
+.vc{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 10px 30px -18px rgba(48,24,88,.35);cursor:pointer;border-top:4px solid var(--sc,#999);transition:transform .2s}
+.vc:hover{transform:translateY(-2px)}
+.vc .n{font-weight:700;font-size:15px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.vc .b{font-size:11px;font-weight:700;color:#fff;background:var(--sc,#999);border-radius:20px;padding:3px 8px;white-space:nowrap}
+.vc .t{font-size:30px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.vc .d{font-size:12.5px;color:var(--mu);line-height:1.6}
+.vc .pb{height:6px;background:rgba(127,127,160,.18);border-radius:6px;overflow:hidden;margin:8px 0 6px}.vc .pb i{display:block;height:100%;background:var(--sc,#999)}
+.rel .ctl{display:flex;gap:8px;flex-wrap:wrap}
+.rel select,.rel input{font:500 14px Inter,sans-serif;padding:9px 10px;border-radius:12px;border:1px solid rgba(127,127,160,.35);background:var(--card);color:var(--tx)}
+.rel .ctl button{padding:9px 14px;font-size:14px;border-radius:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.tiles div{background:var(--card);border-radius:16px;padding:14px}
+.tiles b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tiles span{font-size:12px;color:var(--mu)}
+.rel h4{font-size:15px;margin:18px 4px 8px}
+.rel table{width:100%;border-collapse:collapse;background:var(--card);border-radius:16px;overflow:hidden;font-size:13.5px;font-variant-numeric:tabular-nums}
+.rel th,.rel td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(127,127,160,.15)}
+.rel th{font-size:12px;color:var(--mu);font-weight:600}.rel td small{color:var(--mu)}
+.pos{color:#2e9d5b;font-weight:600}.neg{color:var(--m);font-weight:600}
+.rel .vazio{font-size:14px;color:var(--mu);padding:12px 4px}
+@media print{header,.vivo,.eq,.rel .ctl,.rel button,#histBox{display:none!important}body{padding:0;background:#fff}.rel{max-width:none}.rel .ph{display:block!important}}
+.rel .ph{display:none;font-size:14px;margin:0 4px 12px}
 .done .time{background:none;color:#2e9d5b}
 </style>
 </head>
@@ -102,6 +129,15 @@ header .usr button{padding:7px 12px;font-size:13px;border-radius:10px}
   <div class="sync" id="sync"></div>
 </main>
 <section class="hist" id="histBox" hidden><div class="hh"><h3>Histórico</h3><select id="hPes" hidden></select></div><div id="hist">Carregando…</div></section>
+<section class="vivo" id="vivo" hidden>
+  <div class="hh"><h3>Agora</h3><span class="res" id="vRes"></span></div>
+  <div class="vgrid" id="vGrid">Carregando…</div>
+</section>
+<section class="rel" id="rel" hidden>
+  <div class="hh"><h3>Relatório</h3><div class="ctl"><select id="rPes"></select><input type="month" id="rMes"><button class="ghost" id="rImp" type="button">Imprimir</button></div></div>
+  <div class="ph" id="rPh"></div>
+  <div id="relC" class="vazio">Escolha uma pessoa (ou clique no cartão dela acima).</div>
+</section>
 <section class="eq" id="eq" hidden>
   <h3>Equipe</h3>
   <p>Logins só do cronômetro: não dão acesso ao financeiro nem ao fiscal. A equipe usa o link do cronômetro; administradores entram por /admin.</p>
@@ -128,7 +164,7 @@ async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||''),{
   const j=await r.json().catch(()=>({}));
   if(r.status===401&&!/acao=login/.test(q||'')){mostrarLogin();throw {msg:'Sessão expirada.'}}
   if(!r.ok)throw {msg:j.erro||'Erro. Tente de novo.'};return j}
-function mostrarLogin(){eu=null;['card','histBox','eq','usr'].forEach(i=>$(i).hidden=true);$('login').hidden=false}
+function mostrarLogin(){eu=null;['card','histBox','eq','usr','vivo','rel'].forEach(i=>$(i).hidden=true);$('login').hidden=false}
 $('login').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lBtn').disabled=true;
   try{await api('POST','&acao=login',{usuario:$('lUsu').value.trim(),senha:$('lSen').value});$('lSen').value='';await entrar()}
   catch(x){$('lErr').textContent=x.msg||'Erro.'}$('lBtn').disabled=false};
@@ -138,9 +174,10 @@ async function entrar(){
   try{eu=(await api('GET','&acao=eu')).eu}catch(e){eu=null}
   if(!eu){mostrarLogin();return}
   if(ADM&&!eu.admin){mostrarLogin();$('lErr').textContent='Esse login não tem acesso à administração.';eu=null;return}
-  $('login').hidden=true;['histBox','usr'].forEach(i=>$(i).hidden=false);$('card').hidden=ADM;
+  $('login').hidden=true;$('usr').hidden=false;$('histBox').hidden=ADM;$('card').hidden=ADM;
   $('usrNome').textContent='Olá, '+eu.nome;$('bSair').hidden=eu.id==='consultor';
-  if(ADM){$('eq').hidden=false;$('hist').textContent='Escolha uma pessoa.';carregarEquipe();return}
+  if(ADM){document.body.classList.add('adm');['eq','vivo','rel'].forEach(i=>$(i).hidden=false);if(!$('rMes').value)$('rMes').value=hoje().slice(0,7);carregarEquipe();aoVivo();
+    if(!rodando){rodando=1;setInterval(()=>{if(eu)pintarVivo()},1000);setInterval(()=>{if(eu)aoVivo()},30e3)}return}
   // cada pessoa guarda o próprio cronômetro neste navegador (o do consultor herda a chave antiga)
   K='cronometro-ponto-'+eu.id;
   if(eu.id==='consultor'&&!localStorage.getItem(K)&&localStorage.getItem('cronometro-ponto'))localStorage.setItem(K,localStorage.getItem('cronometro-ponto'));
@@ -155,22 +192,70 @@ async function entrar(){
 const REF=()=>s.saida||Date.now();
 function trab(now){return s.ini?Math.max(0,now-s.ini-lunch(now)):0}
 async function enviar(){if(!s.ini)return;const now=REF(),w=trab(now);
-  try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),saida:s.saida?new Date(s.saida).toISOString():null,almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log});$('sync').textContent='Salvo no histórico às '+hm(Date.now());carregar()}
+  try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),saida:s.saida?new Date(s.saida).toISOString():null,almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log,estado:{alm:s.alm,almIni:s.almIni}});$('sync').textContent='Salvo no histórico às '+hm(Date.now());carregar()}
   catch(e){if(eu)$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
 async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+encodeURIComponent(verPes):'');
   if(!dias.length){$('hist').textContent='Nenhum dia registrado ainda.';return}
   const tot=dias.reduce((a,d)=>a+d.trabalhado_ms,0);
   $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+(d.saida?hm(d.saida):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td>'+(ADM?'<button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button>':'')+'</td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
   catch(e){if(eu)$('hist').textContent='Não foi possível carregar o histórico.'}}
-async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','&dia='+d+(verPes?'&pessoa='+encodeURIComponent(verPes):''))}catch(e){}carregar()}}
+async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','&dia='+d+(verPes?'&pessoa='+encodeURIComponent(verPes):''))}catch(e){}ADM?relatorio():carregar()}}
+// ---- administração: painel ao vivo ----
+let vivo=null,nomes={},difRel=0;
+async function aoVivo(){try{const r=await api('GET','&acao=aovivo&dia='+hoje());vivo=r;difRel=r.agora-Date.now();pintarVivo()}catch(e){if(eu)$('vGrid').textContent=e.msg||'Erro ao carregar.'}}
+const sumAlm=(e,ate)=>((e&&e.alm)||[]).reduce((a,p)=>a+Math.max(0,Math.min(p[1],ate)-p[0]),0)+(e&&e.almIni?Math.max(0,ate-e.almIni):0);
+function situacao(p,agora){
+  if(!p.entrada)return {cod:'nao',txt:'Não iniciou',cor:'#9a97ad',w:0};
+  const ini=+new Date(p.entrada),sai=p.saida?+new Date(p.saida):null,ref=sai||agora;
+  const w=p.estado?Math.max(0,ref-ini-sumAlm(p.estado,ref)):p.trabalhado_ms;
+  const alm=p.estado?sumAlm(p.estado,ref):p.almoco_ms;
+  if(sai)return {cod:'fim',txt:'Encerrou',cor:'#3A2459',w,alm,ini,sai};
+  if(p.estado&&p.estado.almIni)return {cod:'alm',txt:'No almoço',cor:'#D9661F',w,alm,ini,almIni:p.estado.almIni};
+  return {cod:'trab',txt:w>=META?'Meta cumprida':'Trabalhando',cor:w>=META?'#2E9E5B':'#566BAF',w,alm,ini};
+}
+function pintarVivo(){if(!vivo)return;const agora=Date.now()+difRel,cont={trab:0,alm:0,fim:0,nao:0};
+  $('vGrid').innerHTML=vivo.pessoas.length?vivo.pessoas.map(p=>{const s2=situacao(p,agora);cont[s2.cod]++;
+    const det=s2.cod==='nao'?'Ainda não iniciou o expediente hoje.':
+      'Entrada '+hm(s2.ini)+' · almoço '+dur(s2.alm,false)+'<br>'+(s2.sai?'Saída '+hm(s2.sai)+(s2.w>=META?' · <span class="pos">+'+dur(s2.w-META,false)+'</span>':' · <span class="neg">−'+dur(META-s2.w,false)+'</span>'):
+      s2.almIni?'No almoço desde '+hm(s2.almIni):'Saída prevista '+hm(s2.ini+META+s2.alm))+
+      (!s2.sai&&p.atualizado_em&&agora-new Date(p.atualizado_em)>15*6e4?'<br><small>última atualização às '+hm(p.atualizado_em)+'</small>':'');
+    return '<div class="vc" style="--sc:'+s2.cor+'" data-p="'+p.id+'"><div class="n"><span>'+esc(p.nome)+'</span><span class="b">'+s2.txt+'</span></div><div class="t">'+dur(s2.w)+'</div><div class="pb"><i style="width:'+Math.min(100,s2.w/META*100)+'%"></i></div><div class="d">'+det+'</div></div>'}).join(''):'Ninguém cadastrado.';
+  $('vRes').textContent=cont.trab+' trabalhando · '+cont.alm+' no almoço · '+cont.fim+' encerraram · '+cont.nao+' não iniciaram';
+}
+$('vGrid').onclick=e=>{const c=e.target.closest('.vc');if(c)abrirRel(c.dataset.p)};
+// ---- administração: relatório da pessoa ----
+function abrirRel(id){verPes=id;$('rPes').value=id;relatorio();$('rel').scrollIntoView({behavior:'smooth'})}
+$('rPes').onchange=()=>{verPes=$('rPes').value;relatorio()};$('rMes').onchange=()=>relatorio();$('rImp').onclick=()=>print();
+const sinal=ms=>ms>=0?'<span class="pos">+'+dur(ms,false)+'</span>':'<span class="neg">−'+dur(-ms,false)+'</span>';
+const diaBR=d=>{const x=new Date(d+'T12:00');return d.split('-').reverse().slice(0,2).join('/')+' <small>'+x.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+'</small>'};
+async function relatorio(){if(!verPes)return;const mes=$('rMes').value||hoje().slice(0,7);$('relC').className='';$('relC').textContent='Carregando…';
+  const [a,m]=mes.split('-'),nomeMes=new Date(+a,+m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  $('rPh').innerHTML='<b>'+esc(nomes[verPes]||'')+'</b> · '+nomeMes+' · jornada de 08:24';
+  try{const {dias}=await api('GET','&pessoa='+encodeURIComponent(verPes)+'&mes='+mes);
+    if(!dias.length){$('relC').className='vazio';$('relC').textContent='Nenhum ponto registrado em '+nomeMes+'.';return}
+    const hj=hoje(),agora=Date.now();
+    const L=dias.map(d=>{const andamento=d.dia===hj&&!d.saida;
+      // com os horários exatos (entrada, almoços, saída) o tempo é recalculado; dias antigos sem eles usam o total salvo
+      const w=d.entrada&&d.estado&&(d.saida||andamento)?situacao(d,agora).w:d.trabalhado_ms;
+      const e=d.estado||{};const alms=(e.alm||[]).map(p=>hm(p[0])+'–'+hm(p[1]));if(e.almIni)alms.push(hm(e.almIni)+'–…');
+      return {...d,w,andamento,saldo:w-META,alms:alms.length?alms.join('<br>'):(d.almoco_ms?dur(d.almoco_ms,false):'—')}});
+    const fechados=L.filter(d=>!d.andamento),ext=fechados.filter(d=>d.saldo>0),fal=fechados.filter(d=>d.saldo<0);
+    const tot=k=>k.reduce((a,d)=>a+d.saldo,0),tExt=tot(ext),tFal=-tot(fal),tTrab=L.reduce((a,d)=>a+d.w,0);
+    const linhaP=d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+d.alms+'</td><td>'+(d.saida?hm(d.saida):d.andamento?'<small>em andamento</small>':'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+(d.andamento?'<small>—</small>':sinal(d.saldo))+'</td><td><button class="ghost" style="padding:3px 8px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>';
+    const tab=(lista,rot,campo,total)=>lista.length?'<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>'+rot+'</th></tr>'+lista.map(d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+(d.saida?hm(d.saida):'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+sinal(d.saldo)+'</td></tr>').join('')+'<tr><th colspan="4">Total</th><th>'+campo+'</th></tr></table>':'<div class="vazio">Nenhum dia com '+rot.toLowerCase()+' neste mês.</div>';
+    $('relC').innerHTML='<div class="tiles"><div><b>'+L.length+'</b><span>dias com ponto</span></div><div><b>'+dur(tTrab,false)+'</b><span>horas trabalhadas</span></div><div><b class="pos">+'+dur(tExt,false)+'</b><span>hora extra ('+ext.length+' dia'+(ext.length===1?'':'s')+')</span></div><div><b class="neg">−'+dur(tFal,false)+'</b><span>horas faltantes ('+fal.length+' dia'+(fal.length===1?'':'s')+')</span></div><div><b>'+sinal(tExt-tFal)+'</b><span>saldo do mês</span></div></div>'+
+      '<h4>Pontos do mês</h4><table><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Trabalhado</th><th>Saldo</th><th></th></tr>'+L.map(linhaP).join('')+'</table>'+
+      '<h4>Hora extra</h4>'+tab(ext,'Hora extra','<span class="pos">+'+dur(tExt,false)+'</span>')+
+      '<h4>Horas faltantes</h4>'+tab(fal,'Faltou','<span class="neg">−'+dur(tFal,false)+'</span>');
+  }catch(e){$('relC').className='vazio';$('relC').textContent=e.msg||'Erro ao carregar.'}}
 // ---- equipe (só consultor) ----
 async function carregarEquipe(){try{const {pessoas}=await api('GET','&acao=equipe');
-  $('eqL').innerHTML=pessoas.length?pessoas.map(p=>'<div class="p"><span><b>'+esc(p.nome)+'</b>'+(p.admin?'<span class="tag">admin</span>':'')+'<br><small>'+esc(p.usuario)+'</small></span><button class="ghost" data-ver="'+p.id+'">Histórico</button><button class="alt" data-sen="'+p.id+'" data-n="'+esc(p.nome)+'">Nova senha</button>'+(p.id===eu.id?'':'<button class="ghost" data-rm="'+p.id+'" data-n="'+esc(p.nome)+'">Remover</button>')+'</div>').join(''):'<p style="font-size:14px;color:var(--mu)">Ninguém cadastrado ainda.</p>';
-  $('hPes').innerHTML='<option value="" disabled>Escolha uma pessoa</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+'</option>').join('');$('hPes').value=verPes;$('hPes').hidden=!pessoas.length}
+  $('eqL').innerHTML=pessoas.length?pessoas.map(p=>'<div class="p"><span><b>'+esc(p.nome)+'</b>'+(p.admin?'<span class="tag">admin</span>':'')+'<br><small>'+esc(p.usuario)+'</small></span><button class="ghost" data-ver="'+p.id+'">Relatório</button><button class="alt" data-sen="'+p.id+'" data-n="'+esc(p.nome)+'">Nova senha</button>'+(p.id===eu.id?'':'<button class="ghost" data-rm="'+p.id+'" data-n="'+esc(p.nome)+'">Remover</button>')+'</div>').join(''):'<p style="font-size:14px;color:var(--mu)">Ninguém cadastrado ainda.</p>';
+  $('rPes').innerHTML='<option value="" disabled>Escolha uma pessoa</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+'</option>').join('');$('rPes').value=verPes;nomes=Object.fromEntries(pessoas.map(p=>[p.id,p.nome]))}
   catch(e){$('eqL').textContent=e.msg||'Erro ao carregar a equipe.'}}
 $('hPes').onchange=()=>{verPes=$('hPes').value;$('hist').textContent='Carregando…';carregar()};
 $('eqL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ver!==undefined){verPes=b.dataset.ver;$('hPes').value=verPes;carregar();$('histBox').scrollIntoView({behavior:'smooth'});return}
+  if(b.dataset.ver!==undefined){abrirRel(b.dataset.ver);return}
   if(b.dataset.sen){const n=prompt('Nova senha para '+b.dataset.n+' (mín. 6 caracteres):');if(!n)return;
     try{await api('POST','&acao=equipe',{id:b.dataset.sen,senha:n});alert('Senha trocada. Passe a nova senha para '+b.dataset.n+'.')}catch(x){alert(x.msg)}return}
   if(b.dataset.rm&&confirm('Remover '+b.dataset.n+'? O login deixa de funcionar e o histórico dessa pessoa é apagado.')){
