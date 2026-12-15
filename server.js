@@ -1,6 +1,7 @@
 // Servidor próprio (VPS / Oracle Cloud): faz o mesmo papel da Vercel.
 // - serve a pasta public/
 // - /c/<código> abre o painel do cliente
+// - /admin abre a administração do cronômetro
 // - /api/<nome> chama api/<nome>.js
 // Rodar: node --env-file=.env server.js   (Node 20.6 ou mais novo)
 import http from 'node:http';
@@ -67,6 +68,7 @@ const servidor = http.createServer(async (req, res) => {
       return await (await rota(m[1]))(req, res);
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end(); }
+    if (/^\/admin\/?$/.test(p)) { if (await arquivo(res, 'cronometro.html')) return; }
     if (/^\/c\/[^/]+\/?$/.test(p)) { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); if (await arquivo(res, 'cliente.html')) return; }
     if (p === '/' && await arquivo(res, 'index.html')) return;
     if (await arquivo(res, p.slice(1))) return;

@@ -8,12 +8,12 @@
 // (sem acao)   GET   [&pessoa=id]               histórico (equipe: o próprio; consultor: o seu ou o de alguém)
 //              POST  {dia, entrada, almoco_ms, trabalhado_ms, concluido, eventos}
 //              DELETE &dia=AAAA-MM-DD [&pessoa=id]   (só o consultor)
-// acao=equipe  (só consultor) GET lista · POST {nome, usuario, senha} cria · POST {id, senha} troca a senha · DELETE &id= remove
+// acao=equipe  (consultor ou administrador da equipe) GET lista · POST {nome, usuario, senha} cria · POST {id, senha} troca a senha · DELETE &id= remove
 import { db, ehAdmin, corpo, HttpError, novoId, hashSenha, confereSenha, texto,
          abrirSessaoEquipe, fecharSessaoEquipe, idSessaoEquipe, confereSessaoEquipe, ehSenhaDoConsultor } from './_lib.js';
 
 const DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
-const USU_OK = /^[a-z0-9._-]{3,40}$/;
+const USU_OK = /^[a-z0-9._@+-]{3,80}$/; // normalmente o e-mail
 const CONSULTOR = 'consultor';
 let tabelas = null;
 async function banco() {
@@ -39,6 +39,9 @@ async function banco() {
       senha_hash text not null,
       criado_em timestamptz not null default now()
     )`;
+    // administradores do cronômetro (rota /admin): veem e gerenciam a equipe; não têm acesso ao financeiro/fiscal
+    await sql`alter table equipe add column if not exists admin boolean not null default false`;
+    await sql`alter table equipe add column if not exists departamento text`;
   })().catch(e => { tabelas = null; throw e; });
   await tabelas;
   return sql;
@@ -56,8 +59,8 @@ async function quem(req, sql) {
   if (ehAdmin(req)) return { admin: true, id: CONSULTOR, nome: 'Consultor' };
   const id = idSessaoEquipe(req);
   if (!id) return null;
-  const [p] = await sql`select id, nome, senha_hash from equipe where id = ${id}`;
-  return p && confereSessaoEquipe(req, p.senha_hash) ? { id: p.id, nome: p.nome } : null;
+  const [p] = await sql`select id, nome, senha_hash, admin from equipe where id = ${id}`;
+  return p && confereSessaoEquipe(req, p.senha_hash) ? { id: p.id, nome: p.nome, ...(p.admin ? { admin: true } : {}) } : null;
 }
 
 export async function jornadas(req, res) {
@@ -67,11 +70,11 @@ export async function jornadas(req, res) {
   if (acao === 'login') {
     if (req.method !== 'POST') throw new HttpError(405, 'Método não permitido.');
     const b = corpo(req);
-    const usuario = texto(b.usuario, 40).toLowerCase();
-    const [p] = usuario ? await sql`select id, nome, senha_hash from equipe where usuario = ${usuario}` : [];
+    const usuario = texto(b.usuario, 80).toLowerCase();
+    const [p] = usuario ? await sql`select id, nome, senha_hash, admin from equipe where usuario = ${usuario}` : [];
     if (!p || !confereSenha(b.senha, p.senha_hash)) { await espera(); throw new HttpError(401, 'Usuário ou senha incorretos.'); }
     abrirSessaoEquipe(req, res, p.id, p.senha_hash);
-    return res.json({ id: p.id, nome: p.nome });
+    return res.json({ id: p.id, nome: p.nome, admin: p.admin });
   }
   if (acao === 'sair') { fecharSessaoEquipe(req, res); return res.json({ ok: true }); }
 
@@ -80,9 +83,9 @@ export async function jornadas(req, res) {
   if (!eu) throw new HttpError(401, 'Faça login para continuar.');
 
   if (acao === 'equipe') {
-    if (!eu.admin) throw new HttpError(403, 'Só o consultor gerencia a equipe.');
+    if (!eu.admin) throw new HttpError(403, 'Só administradores gerenciam a equipe.');
     if (req.method === 'GET') {
-      const pessoas = await sql`select id, nome, usuario from equipe order by lower(nome)`;
+      const pessoas = await sql`select id, nome, usuario, departamento, admin from equipe order by admin, lower(departamento), lower(nome)`;
       return res.json({ pessoas });
     }
     if (req.method === 'POST') {
@@ -93,17 +96,18 @@ export async function jornadas(req, res) {
         if (!r.count) throw new HttpError(404, 'Pessoa não encontrada.');
         return res.json({ ok: true });
       }
-      const nome = texto(b.nome, 80), usuario = texto(b.usuario, 40).toLowerCase();
+      const nome = texto(b.nome, 80), usuario = texto(b.usuario, 80).toLowerCase(), departamento = texto(b.departamento, 60) || null;
       if (!nome) throw new HttpError(400, 'Informe o nome.');
-      if (!USU_OK.test(usuario)) throw new HttpError(400, 'Usuário: de 3 a 40 letras minúsculas, números, ponto, hífen ou _.');
+      if (!USU_OK.test(usuario)) throw new HttpError(400, 'Usuário inválido: use o e-mail da pessoa.');
       const [ja] = await sql`select 1 from equipe where usuario = ${usuario}`;
       if (ja) throw new HttpError(409, 'Esse usuário já existe.');
       const id = novoId();
-      await sql`insert into equipe (id, nome, usuario, senha_hash) values (${id}, ${nome}, ${usuario}, ${hashSenha(b.senha)})`;
+      await sql`insert into equipe (id, nome, usuario, senha_hash, departamento) values (${id}, ${nome}, ${usuario}, ${hashSenha(b.senha)}, ${departamento})`;
       return res.json({ id });
     }
     if (req.method === 'DELETE') {
       const id = String(req.query.id || '');
+      if (id === eu.id) throw new HttpError(400, 'Você não pode remover o seu próprio login.');
       await sql`delete from jornadas where pessoa = ${id}`;
       await sql`delete from equipe where id = ${id}`;
       return res.json({ ok: true });
@@ -130,7 +134,7 @@ export async function jornadas(req, res) {
     return res.json({ ok: true });
   }
   if (req.method === 'DELETE') {
-    if (!eu.admin) throw new HttpError(403, 'Só o consultor apaga dias do histórico.');
+    if (!eu.admin) throw new HttpError(403, 'Só administradores apagam dias do histórico.');
     if (!DIA_OK.test(req.query.dia || '')) throw new HttpError(400, 'Dia inválido.');
     await sql`delete from jornadas where pessoa = ${pessoa} and dia = ${req.query.dia}`;
     return res.json({ ok: true });

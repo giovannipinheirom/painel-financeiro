@@ -4,7 +4,8 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/c/:token", "destination": "/cliente.html" }
+    { "source": "/c/:token", "destination": "/cliente.html" },
+    { "source": "/admin", "destination": "/cronometro.html" }
   ],
   "headers": [
     {
