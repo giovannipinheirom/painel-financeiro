@@ -123,7 +123,7 @@ body.adm .vivo,body.adm .rel,body.adm .eq,body.adm header{max-width:1000px}
     <button class="ghost" id="bDes" hidden>↶ Desfazer: <span id="dDes"></span></button>
     <button class="ghost" id="bZer">Zerar</button>
   </div>
-  <details class="aj" id="aj" hidden><summary>Ajustar horários do almoço</summary><div id="ajL"></div><div class="msg" id="ajMsg"></div></details>
+  <details class="aj" id="aj" hidden><summary>Ajustar horários (entrada, almoço e saída)</summary><div id="ajL"></div><div class="msg" id="ajMsg"></div></details>
   <a class="ponto" href="https://app2.pontomais.com.br/meu-perfil" target="_blank" rel="noopener">Bater o ponto (PontoMais) ↗</a>
   <div class="log" id="log"></div>
   <div class="sync" id="sync"></div>
@@ -155,6 +155,10 @@ const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth(
 const META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
+// Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
+const VERSAO='2026-12-15-entrada-saida';
+setInterval(async()=>{try{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;
+  const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}},5*60e3);
 const ADM=/^\/admin\/?$/.test(location.pathname); // /admin: administração (equipe e históricos), sem cronômetro
 if(ADM){document.title='Inova com Valor · Administração do cronômetro';$('lTit').textContent='Administração do cronômetro';$('lSub').textContent='Acesso restrito aos administradores.'}
 const save=()=>{localStorage.setItem(K,JSON.stringify(s));enviar()};
@@ -185,7 +189,7 @@ async function entrar(){
   if(s.ini&&!s.dia)s.dia=hoje();
   if(s.dia&&s.dia!==hoje()){enviar();s=VAZIO();localStorage.setItem(K,JSON.stringify(s))}
   assin='';verPes='';
-  tick();carregar();
+  tick();carregar();if(s.ini)enviar(); // atualiza o painel ao vivo assim que a página abre
   if(!rodando){rodando=1;setInterval(()=>{if(eu)tick()},1000);setInterval(()=>{if(eu&&s.ini&&!s.saida)enviar()},5*60e3)}
 }
 // fim de referência: a saída, se o expediente foi encerrado; senão, agora
@@ -207,8 +211,9 @@ const sumAlm=(e,ate)=>((e&&e.alm)||[]).reduce((a,p)=>a+Math.max(0,Math.min(p[1],
 function situacao(p,agora){
   if(!p.entrada)return {cod:'nao',txt:fds(hoje())?'Folga':'Não iniciou',cor:'#9a97ad',w:0};
   const ini=+new Date(p.entrada),sai=p.saida?+new Date(p.saida):null,ref=sai||agora;
-  const w=p.estado?Math.max(0,ref-ini-sumAlm(p.estado,ref)):p.trabalhado_ms;
-  const alm=p.estado?sumAlm(p.estado,ref):p.almoco_ms;
+  // sem os horários exatos (página desatualizada): calcula pela entrada e pelo último total de almoço enviado
+  const w=Math.max(0,ref-ini-(p.estado?sumAlm(p.estado,ref):p.almoco_ms||0));
+  const alm=p.estado?sumAlm(p.estado,ref):p.almoco_ms||0;
   if(sai)return {cod:'fim',txt:'Encerrou',cor:'#3A2459',w,alm,ini,sai};
   if(p.estado&&p.estado.almIni)return {cod:'alm',txt:'No almoço',cor:'#D9661F',w,alm,ini,almIni:p.estado.almIni};
   return {cod:'trab',txt:w>=META?'Meta cumprida':'Trabalhando',cor:w>=META?'#2E9E5B':'#566BAF',w,alm,ini};
@@ -218,7 +223,8 @@ function pintarVivo(){if(!vivo)return;const agora=Date.now()+difRel,cont={trab:0
     const det=s2.cod==='nao'?(fds(hoje())?'Fim de semana: sem expediente.':'Ainda não iniciou o expediente hoje.'):
       'Entrada '+hm(s2.ini)+' · almoço '+dur(s2.alm,false)+'<br>'+(s2.sai?'Saída '+hm(s2.sai)+(s2.w>=META?' · <span class="pos">+'+dur(s2.w-META,false)+'</span>':' · <span class="neg">−'+dur(META-s2.w,false)+'</span>'):
       s2.almIni?'No almoço desde '+hm(s2.almIni):'Saída prevista '+hm(s2.ini+META+s2.alm))+
-      (!s2.sai&&p.atualizado_em&&agora-new Date(p.atualizado_em)>15*6e4?'<br><small>última atualização às '+hm(p.atualizado_em)+'</small>':'');
+      (!s2.sai&&p.atualizado_em&&agora-new Date(p.atualizado_em)>15*6e4?'<br><small>última atualização às '+hm(p.atualizado_em)+'</small>':'')+
+      (s2.cod!=='nao'&&!p.estado?'<br><small>aproximado: a página dessa pessoa está desatualizada (peça para recarregar)</small>':'');
     return '<div class="vc" style="--sc:'+s2.cor+'" data-p="'+p.id+'"><div class="n"><span>'+esc(p.nome)+'</span><span class="b">'+s2.txt+'</span></div><div class="t">'+dur(s2.w)+'</div><div class="pb"><i style="width:'+Math.min(100,s2.w/META*100)+'%"></i></div><div class="d">'+det+'</div></div>'}).join(''):'Ninguém cadastrado.';
   $('vRes').textContent=cont.trab+' trabalhando · '+cont.alm+' no almoço · '+cont.fim+' encerraram · '+cont.nao+' não iniciaram';
 }
@@ -356,9 +362,11 @@ const linha=(rot,a,b,acoes)=>'<div class="row"><b>'+rot+'</b><input type="time" 
 let assin='';
 function renderAj(){
   $('aj').hidden=!s.ini;if(!s.ini)return;
-  let h=s.alm.map((p,i)=>linha('Almoço '+(i+1),p[0],p[1],'<button class="alt" data-sv="'+i+'">Salvar</button><button class="ghost" data-rm="'+i+'">Remover</button>')).join('');
+  const um=(rot,v,k)=>'<div class="row"><b>'+rot+'</b><input type="time" value="'+hhmm(v)+'"><button class="alt" data-sv="'+k+'">Salvar</button></div>';
+  let h=um('Entrada',s.ini,'entrada')+s.alm.map((p,i)=>linha('Almoço '+(i+1),p[0],p[1],'<button class="alt" data-sv="'+i+'">Salvar</button><button class="ghost" data-rm="'+i+'">Remover</button>')).join('');
   if(s.almIni)h+=linha('Almoço '+(s.alm.length+1),s.almIni,undefined,'<button class="alt" data-sv="aberto">Salvar</button>');
-  else h+=linha('Novo',null,null,'<button class="alt" data-sv="novo">Adicionar</button>');
+  else if(!s.saida)h+=linha('Novo almoço',null,null,'<button class="alt" data-sv="novo">Adicionar</button>');
+  if(s.saida)h+=um('Saída',s.saida,'saida');
   $('ajL').innerHTML=h;
 }
 function ajErro(m){$('ajMsg').textContent=m;return false}
@@ -378,6 +386,18 @@ $('ajL').onclick=e=>{
   const ins=[...bt.parentNode.querySelectorAll('input')].map(i=>paraTs(i.value));
   if(bt.dataset.rm!==undefined){const i=+bt.dataset.rm,p=s.alm[i];if(!confirm('Remover o almoço das '+hm(p[0])+' às '+hm(p[1])+'?'))return;s.alm.splice(i,1);s.desf=[];$('ajMsg').textContent='';reg('Almoço removido: '+hm(p[0])+'–'+hm(p[1]));assin='';tick();return}
   const k=bt.dataset.sv;
+  if(k==='entrada'||k==='saida'){const v=ins[0],agora=Date.now();if(v==null)return ajErro('Preencha o horário.');
+    const almIni=s.alm.length?s.alm[0][0]:s.almIni,almFim=Math.max(0,...s.alm.map(p=>p[1]),s.almIni||0);
+    if(v>agora)return ajErro('O horário não pode ser no futuro.');
+    if(k==='entrada'){
+      if(almIni&&v>almIni)return ajErro('A entrada precisa ser antes do almoço ('+hm(almIni)+').');
+      if(s.saida&&v>=s.saida)return ajErro('A entrada precisa ser antes da saída ('+hm(s.saida)+').');
+      s.ini=v;reg('Entrada ajustada para '+hm(v))}
+    else{
+      if(v<=s.ini)return ajErro('A saída precisa ser depois da entrada ('+hm(s.ini)+').');
+      if(almFim&&v<almFim)return ajErro('A saída precisa ser depois do almoço ('+hm(almFim)+').');
+      s.saida=v;reg('Saída ajustada para '+hm(v))}
+    s.desf=[];$('ajMsg').textContent='';assin='';tick();return}
   if(k==='aberto'){if(!valido(ins[0],undefined,'aberto'))return;s.almIni=ins[0];s.desf=[];$('ajMsg').textContent='';reg('Início do almoço ajustado para '+hm(ins[0]))}
   else{const i=k==='novo'?-1:+k;if(!valido(ins[0],ins[1],i))return;
     if(i<0)s.alm.push([ins[0],ins[1]]);else s.alm[i]=[ins[0],ins[1]];

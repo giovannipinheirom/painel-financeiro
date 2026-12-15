@@ -161,13 +161,14 @@ export async function jornadas(req, res) {
     const entrada = quando(b.entrada), saida = quando(b.saida);
     const eventos = Array.isArray(b.eventos) ? b.eventos.slice(0, 50).map(x => String(x).slice(0, 80)) : [];
     const num = v => Number.isFinite(+v) && +v > 0 ? Math.round(+v) : null;
-    const e = b.estado && typeof b.estado === 'object' ? b.estado : {};
-    const estado = {
+    // versões antigas da página não mandam o estado: fica null (o painel ao vivo calcula de forma aproximada)
+    const e = b.estado && typeof b.estado === 'object' ? b.estado : null;
+    const estado = e && {
       alm: (Array.isArray(e.alm) ? e.alm : []).slice(0, 20).map(p => Array.isArray(p) ? [num(p[0]), num(p[1])] : null).filter(p => p && p[0] && p[1]),
       almIni: num(e.almIni),
     };
     await sql`insert into jornadas (pessoa, dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos, estado)
-              values (${eu.id}, ${b.dia}, ${entrada}, ${saida}, ${ms(b.almoco_ms)}, ${ms(b.trabalhado_ms)}, ${!!b.concluido}, ${sql.json(eventos)}, ${sql.json(estado)})
+              values (${eu.id}, ${b.dia}, ${entrada}, ${saida}, ${ms(b.almoco_ms)}, ${ms(b.trabalhado_ms)}, ${!!b.concluido}, ${sql.json(eventos)}, ${estado ? sql.json(estado) : null})
               on conflict (pessoa, dia) do update set entrada = excluded.entrada, saida = excluded.saida, almoco_ms = excluded.almoco_ms, trabalhado_ms = excluded.trabalhado_ms,
                 concluido = excluded.concluido, eventos = excluded.eventos, estado = excluded.estado, atualizado_em = now()`;
     return res.json({ ok: true });
