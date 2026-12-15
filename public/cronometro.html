@@ -45,7 +45,7 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 </head>
 <body>
-<header><img src="/img/logo.png" alt="inova com valor"><a href="/#">← Voltar ao painel</a></header>
+<header><img src="/img/logo.png" alt="inova com valor"><a href="/#" id="voltar">← Voltar ao painel</a></header>
 <main class="card" id="card">
   <div class="st" id="st">Pronto para começar</div>
   <div class="time" id="tm">00:00:00</div>
@@ -73,16 +73,17 @@ const META=(8*60+24)*60e3,K='cronometro-ponto',$=id=>document.getElementById(id)
 let s=JSON.parse(localStorage.getItem(K)||'null')||{ini:null,alm:[],almIni:null,log:[]};
 if(s.ini&&!s.dia)s.dia=hoje();
 const save=()=>{localStorage.setItem(K,JSON.stringify(s));enviar()};
-async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||'').replace('?','&'),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){location.href='/#';throw 0}if(!r.ok)throw 0;return r.json()}
+let semLogin=0;
+async function api(m,q,b){if(semLogin)throw 0;const r=await fetch('/api/agenda?jornadas=1'+(q||'').replace('?','&'),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){semLogin=1;document.querySelector('.hist').hidden=true;$('voltar').hidden=true;$('sync').textContent='';throw 0}if(!r.ok)throw 0;return r.json()}
 function trab(now){return s.ini?Math.min(META,now-s.ini-lunch(now)):0}
 async function enviar(){if(!s.ini)return;const now=Date.now(),w=trab(now);
   try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log});$('sync').textContent='Salvo no histórico às '+hm(now);carregar()}
-  catch(e){$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
+  catch(e){if(!semLogin)$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
 async function carregar(){try{const {dias}=await api('GET');
   if(!dias.length){$('hist').textContent='Nenhum dia registrado ainda.';return}
   const tot=dias.reduce((a,d)=>a+d.trabalhado_ms,0);
   $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td><button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
-  catch(e){$('hist').textContent='Não foi possível carregar o histórico.'}}
+  catch(e){if(!semLogin)$('hist').textContent='Não foi possível carregar o histórico.'}}
 async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','?dia='+d)}catch(e){}carregar()}}
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const dur=(ms,sec=true)=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms/6e4)%60,x=Math.floor(ms/1e3)%60;return [h,m].concat(sec?[x]:[]).map(n=>String(n).padStart(2,'0')).join(':')};
