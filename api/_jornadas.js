@@ -1,8 +1,9 @@
+// Chamado por /api/agenda?jornadas=1 (o plano Hobby da Vercel aceita no máximo 12 funções).
 // Histórico do cronômetro de jornada (só o consultor).
 // GET            últimos 90 dias
 // POST {dia, entrada, almoco_ms, trabalhado_ms, concluido, eventos}   grava/atualiza o dia
 // DELETE ?dia=AAAA-MM-DD   apaga o dia
-import { rota, db, exigirAdmin, corpo, HttpError } from './_lib.js';
+import { db, exigirAdmin, corpo, HttpError } from './_lib.js';
 
 const DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 let tabela = null;
@@ -22,7 +23,7 @@ async function banco() {
 }
 const ms = v => Math.max(0, Math.min(864e5, Math.round(Number(v) || 0)));
 
-export default rota(async (req, res) => {
+export async function jornadas(req, res) {
   exigirAdmin(req);
   const sql = await banco();
   if (req.method === 'GET') {
@@ -47,4 +48,4 @@ export default rota(async (req, res) => {
     return res.json({ ok: true });
   }
   throw new HttpError(405, 'Método não permitido.');
-});
+}

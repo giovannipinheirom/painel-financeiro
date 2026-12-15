@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Painéis de Evolução Financeira por cliente — Vercel + Postgres",
-  "engines": { "node": ">=18" },
+  "engines": { "node": "22.x" },
   "dependencies": {
     "postgres": "^3.4.4"
   }

@@ -1,11 +1,13 @@
 // Calendário geral do consultor: pagamentos de todas as empresas num mês (só o consultor).
 // GET ?mes=AAAA-MM   contas a pagar, parcelas de contratos e repasses em aberto de todas as empresas
 import { rota, db, exigirAdmin, HttpError } from './_lib.js';
+import { jornadas } from './_jornadas.js';
 
 const MES_OK = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export default rota(async (req, res) => {
   exigirAdmin(req);
+  if (req.query.jornadas) return jornadas(req, res);
   if (req.method !== 'GET') throw new HttpError(405, 'Método não permitido.');
   let mes = req.query.mes;
   if (!MES_OK.test(mes || '')) mes = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);

@@ -73,7 +73,7 @@ const META=(8*60+24)*60e3,K='cronometro-ponto',$=id=>document.getElementById(id)
 let s=JSON.parse(localStorage.getItem(K)||'null')||{ini:null,alm:[],almIni:null,log:[]};
 if(s.ini&&!s.dia)s.dia=hoje();
 const save=()=>{localStorage.setItem(K,JSON.stringify(s));enviar()};
-async function api(m,q,b){const r=await fetch('/api/jornadas'+(q||''),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){location.href='/#';throw 0}if(!r.ok)throw 0;return r.json()}
+async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||'').replace('?','&'),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){location.href='/#';throw 0}if(!r.ok)throw 0;return r.json()}
 function trab(now){return s.ini?Math.min(META,now-s.ini-lunch(now)):0}
 async function enviar(){if(!s.ini)return;const now=Date.now(),w=trab(now);
   try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log});$('sync').textContent='Salvo no histórico às '+hm(now);carregar()}
