@@ -201,11 +201,11 @@ async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+enc
   catch(e){if(eu)$('hist').textContent='Não foi possível carregar o histórico.'}}
 async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','&dia='+d+(verPes?'&pessoa='+encodeURIComponent(verPes):''))}catch(e){}ADM?relatorio():carregar()}}
 // ---- administração: painel ao vivo ----
-let vivo=null,nomes={},difRel=0;
+let vivo=null,nomes={},criadoEm={},difRel=0;
 async function aoVivo(){try{const r=await api('GET','&acao=aovivo&dia='+hoje());vivo=r;difRel=r.agora-Date.now();pintarVivo()}catch(e){if(eu)$('vGrid').textContent=e.msg||'Erro ao carregar.'}}
 const sumAlm=(e,ate)=>((e&&e.alm)||[]).reduce((a,p)=>a+Math.max(0,Math.min(p[1],ate)-p[0]),0)+(e&&e.almIni?Math.max(0,ate-e.almIni):0);
 function situacao(p,agora){
-  if(!p.entrada)return {cod:'nao',txt:'Não iniciou',cor:'#9a97ad',w:0};
+  if(!p.entrada)return {cod:'nao',txt:fds(hoje())?'Folga':'Não iniciou',cor:'#9a97ad',w:0};
   const ini=+new Date(p.entrada),sai=p.saida?+new Date(p.saida):null,ref=sai||agora;
   const w=p.estado?Math.max(0,ref-ini-sumAlm(p.estado,ref)):p.trabalhado_ms;
   const alm=p.estado?sumAlm(p.estado,ref):p.almoco_ms;
@@ -215,7 +215,7 @@ function situacao(p,agora){
 }
 function pintarVivo(){if(!vivo)return;const agora=Date.now()+difRel,cont={trab:0,alm:0,fim:0,nao:0};
   $('vGrid').innerHTML=vivo.pessoas.length?vivo.pessoas.map(p=>{const s2=situacao(p,agora);cont[s2.cod]++;
-    const det=s2.cod==='nao'?'Ainda não iniciou o expediente hoje.':
+    const det=s2.cod==='nao'?(fds(hoje())?'Fim de semana: sem expediente.':'Ainda não iniciou o expediente hoje.'):
       'Entrada '+hm(s2.ini)+' · almoço '+dur(s2.alm,false)+'<br>'+(s2.sai?'Saída '+hm(s2.sai)+(s2.w>=META?' · <span class="pos">+'+dur(s2.w-META,false)+'</span>':' · <span class="neg">−'+dur(META-s2.w,false)+'</span>'):
       s2.almIni?'No almoço desde '+hm(s2.almIni):'Saída prevista '+hm(s2.ini+META+s2.alm))+
       (!s2.sai&&p.atualizado_em&&agora-new Date(p.atualizado_em)>15*6e4?'<br><small>última atualização às '+hm(p.atualizado_em)+'</small>':'');
@@ -247,9 +247,9 @@ const xDur=ms=>({n:Math.round(Math.max(0,ms)/6e4)/1440,s:3});
 const xSaldo=ms=>(ms>=0?'+':'−')+dur(Math.abs(ms),false);
 function exportarExcel(){const r=ultRel;if(!r)return;
   const alm=d=>{const e=d.estado||{};const a=(e.alm||[]).map(p=>hm(p[0])+'–'+hm(p[1]));if(e.almIni)a.push(hm(e.almIni)+'–…');return a.join(', ')};
-  const pontos=[['Dia','Dia da semana','Entrada','Almoço (horários)','Almoço (total)','Saída','Trabalhado','Saldo','Observação']].concat(r.L.map(d=>[xDia(d.dia),new Date(d.dia+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}),xHora(d.entrada),alm(d),xDur(d.estado?sumAlm(d.estado,d.saida?+new Date(d.saida):Date.now()):d.almoco_ms),xHora(d.saida),xDur(d.w),d.andamento?'':xSaldo(d.saldo),d.andamento?'em andamento':d.saida?'':'sem saída registrada']));
+  const pontos=[['Dia','Dia da semana','Entrada','Almoço (horários)','Almoço (total)','Saída','Trabalhado','Saldo','Observação']].concat(r.L.map(d=>[xDia(d.dia),new Date(d.dia+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}),xHora(d.entrada),alm(d),xDur(d.estado?sumAlm(d.estado,d.saida?+new Date(d.saida):Date.now()):d.almoco_ms),xHora(d.saida),xDur(d.w),d.andamento?'':xSaldo(d.saldo),d.falta?'falta: nenhum ponto neste dia útil':d.andamento?'em andamento':d.fds?'fim de semana: tudo é hora extra'+(d.saida?'':' · sem saída registrada'):d.saida?'':'sem saída registrada']));
   const lista=(rows,rot)=>[['Dia','Entrada','Saída','Trabalhado',rot]].concat(rows.map(d=>[xDia(d.dia),xHora(d.entrada),xHora(d.saida),xDur(d.w),xDur(Math.abs(d.saldo))])).concat([[{t:'Total',s:4},'','','',{...xDur(rows.reduce((a,d)=>a+Math.abs(d.saldo),0)),s:5}]]);
-  const resumo=[['Relatório de ponto',''],['Pessoa',r.nome],['Mês',r.nomeMes],['Jornada','08:24 por dia'],['Dias com ponto',{n:r.L.length}],['Horas trabalhadas',xDur(r.tTrab)],['Hora extra',xDur(r.tExt)],['Dias com hora extra',{n:r.ext.length}],['Horas faltantes',xDur(r.tFal)],['Dias com horas faltantes',{n:r.fal.length}],['Saldo do mês',xSaldo(r.tExt-r.tFal)],['Gerado em',new Date().toLocaleString('pt-BR')]];
+  const resumo=[['Relatório de ponto',''],['Pessoa',r.nome],['Mês',r.nomeMes],['Expediente','segunda a sexta, 08:24 por dia'],['Dias com ponto',{n:r.nPonto}],['Faltas (dia útil sem ponto)',{n:r.nFaltas}],['Horas trabalhadas',xDur(r.tTrab)],['Hora extra',xDur(r.tExt)],['Dias com hora extra',{n:r.ext.length}],['Horas faltantes',xDur(r.tFal)],['Dias com horas faltantes',{n:r.fal.length}],['Saldo do mês',xSaldo(r.tExt-r.tFal)],['Gerado em',new Date().toLocaleString('pt-BR')]];
   const abas=[['Resumo',resumo,[26,30]],['Pontos',pontos,[12,15,10,26,14,10,12,10,24]],['Hora extra',lista(r.ext,'Hora extra'),[12,10,10,12,12]],['Horas faltantes',lista(r.fal,'Faltou'),[12,10,10,12,12]]];
   const ws='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
   const arqs=[['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+abas.map((a,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
@@ -263,25 +263,36 @@ function exportarExcel(){const r=ultRel;if(!r)return;
 function abrirRel(id){verPes=id;$('rPes').value=id;relatorio();$('rel').scrollIntoView({behavior:'smooth'})}
 $('rPes').onchange=()=>{verPes=$('rPes').value;relatorio()};$('rMes').onchange=()=>relatorio();$('rImp').onclick=()=>print();$('rXls').onclick=()=>exportarExcel();
 const sinal=ms=>ms>=0?'<span class="pos">+'+dur(ms,false)+'</span>':'<span class="neg">−'+dur(-ms,false)+'</span>';
+// expediente só de segunda a sexta
+const fds=d=>{const w=new Date(d+'T12:00').getDay();return w===0||w===6};
+const diaLocal=ts=>{const x=new Date(ts);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const diaBR=d=>{const x=new Date(d+'T12:00');return d.split('-').reverse().slice(0,2).join('/')+' <small>'+x.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+'</small>'};
 let ultRel=null;
 async function relatorio(){if(!verPes)return;ultRel=null;$('rXls').disabled=true;const mes=$('rMes').value||hoje().slice(0,7);$('relC').className='';$('relC').textContent='Carregando…';
   const [a,m]=mes.split('-'),nomeMes=new Date(+a,+m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-  $('rPh').innerHTML='<b>'+esc(nomes[verPes]||'')+'</b> · '+nomeMes+' · jornada de 08:24';
+  $('rPh').innerHTML='<b>'+esc(nomes[verPes]||'')+'</b> · '+nomeMes+' · expediente de segunda a sexta, 08:24 por dia';
   try{const {dias}=await api('GET','&pessoa='+encodeURIComponent(verPes)+'&mes='+mes);
-    if(!dias.length){$('relC').className='vazio';$('relC').textContent='Nenhum ponto registrado em '+nomeMes+'.';return}
     const hj=hoje(),agora=Date.now();
     const L=dias.map(d=>{const andamento=d.dia===hj&&!d.saida;
       // com os horários exatos (entrada, almoços, saída) o tempo é recalculado; dias antigos sem eles usam o total salvo
       const w=d.entrada&&d.estado&&(d.saida||andamento)?situacao(d,agora).w:d.trabalhado_ms;
       const e=d.estado||{};const alms=(e.alm||[]).map(p=>hm(p[0])+'–'+hm(p[1]));if(e.almIni)alms.push(hm(e.almIni)+'–…');
-      return {...d,w,andamento,saldo:w-META,alms:alms.length?alms.join('<br>'):(d.almoco_ms?dur(d.almoco_ms,false):'—')}});
+      // sábado e domingo não têm expediente: todo o tempo trabalhado é hora extra
+      return {...d,w,andamento,fds:fds(d.dia),saldo:fds(d.dia)?w:w-META,alms:alms.length?alms.join('<br>'):(d.almoco_ms?dur(d.almoco_ms,false):'—')}});
+    // dia útil (seg a sex) já encerrado e sem nenhum ponto = falta (08:24), a partir do cadastro da pessoa
+    const tem=new Set(dias.map(d=>d.dia)),fimMes=new Date(+a,+m,0).getDate(),desde=criadoEm[verPes]||'';
+    for(let i=1;i<=fimMes;i++){const d=mes+'-'+String(i).padStart(2,'0');
+      if(d>=hj||d<desde||fds(d)||tem.has(d))continue;
+      L.push({dia:d,falta:true,w:0,saldo:-META,entrada:null,saida:null,estado:null,almoco_ms:0,alms:'—'})}
+    L.sort((x,y)=>x.dia<y.dia?-1:1);
+    if(!L.length){$('relC').className='vazio';$('relC').textContent='Nenhum ponto registrado em '+nomeMes+'.';return}
+    const nFaltas=L.filter(d=>d.falta).length,nPonto=L.length-nFaltas;
     const fechados=L.filter(d=>!d.andamento),ext=fechados.filter(d=>d.saldo>0),fal=fechados.filter(d=>d.saldo<0);
     const tot=k=>k.reduce((a,d)=>a+d.saldo,0),tExt=tot(ext),tFal=-tot(fal),tTrab=L.reduce((a,d)=>a+d.w,0);
-    ultRel={nome:nomes[verPes]||'',mes,nomeMes,L,ext,fal,tExt,tFal,tTrab};$('rXls').disabled=false;
-    const linhaP=d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+d.alms+'</td><td>'+(d.saida?hm(d.saida):d.andamento?'<small>em andamento</small>':'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+(d.andamento?'<small>—</small>':sinal(d.saldo))+'</td><td><button class="ghost" style="padding:3px 8px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>';
-    const tab=(lista,rot,campo,total)=>lista.length?'<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>'+rot+'</th></tr>'+lista.map(d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+(d.saida?hm(d.saida):'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+sinal(d.saldo)+'</td></tr>').join('')+'<tr><th colspan="4">Total</th><th>'+campo+'</th></tr></table>':'<div class="vazio">Nenhum dia com '+rot.toLowerCase()+' neste mês.</div>';
-    $('relC').innerHTML='<div class="tiles"><div><b>'+L.length+'</b><span>dias com ponto</span></div><div><b>'+dur(tTrab,false)+'</b><span>horas trabalhadas</span></div><div><b class="pos">+'+dur(tExt,false)+'</b><span>hora extra ('+ext.length+' dia'+(ext.length===1?'':'s')+')</span></div><div><b class="neg">−'+dur(tFal,false)+'</b><span>horas faltantes ('+fal.length+' dia'+(fal.length===1?'':'s')+')</span></div><div><b>'+sinal(tExt-tFal)+'</b><span>saldo do mês</span></div></div>'+
+    ultRel={nome:nomes[verPes]||'',mes,nomeMes,L,ext,fal,tExt,tFal,tTrab,nFaltas,nPonto};$('rXls').disabled=false;
+    const linhaP=d=>d.falta?'<tr><td>'+diaBR(d.dia)+'</td><td colspan="4"><span class="neg">Falta: nenhum ponto neste dia útil</span></td><td>'+sinal(d.saldo)+'</td><td></td></tr>':'<tr><td>'+diaBR(d.dia)+(d.fds?'<br><small>fim de semana · tudo é extra</small>':'')+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+d.alms+'</td><td>'+(d.saida?hm(d.saida):d.andamento?'<small>em andamento</small>':'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+(d.andamento?'<small>—</small>':sinal(d.saldo))+'</td><td><button class="ghost" style="padding:3px 8px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>';
+    const tab=(lista,rot,campo,total)=>lista.length?'<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>'+rot+'</th></tr>'+lista.map(d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+(d.saida?hm(d.saida):d.falta?'<small>sem ponto</small>':'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+sinal(d.saldo)+'</td></tr>').join('')+'<tr><th colspan="4">Total</th><th>'+campo+'</th></tr></table>':'<div class="vazio">Nenhum dia com '+rot.toLowerCase()+' neste mês.</div>';
+    $('relC').innerHTML='<div class="tiles"><div><b>'+nPonto+'</b><span>dias com ponto</span></div><div><b>'+dur(tTrab,false)+'</b><span>horas trabalhadas</span></div><div><b class="pos">+'+dur(tExt,false)+'</b><span>hora extra ('+ext.length+' dia'+(ext.length===1?'':'s')+')</span></div><div><b class="neg">−'+dur(tFal,false)+'</b><span>horas faltantes ('+fal.length+' dia'+(fal.length===1?'':'s')+(nFaltas?' · '+nFaltas+' sem ponto':'')+')</span></div><div><b>'+sinal(tExt-tFal)+'</b><span>saldo do mês</span></div></div>'+
       '<h4>Pontos do mês</h4><table><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Saída</th><th>Trabalhado</th><th>Saldo</th><th></th></tr>'+L.map(linhaP).join('')+'</table>'+
       '<h4>Hora extra</h4>'+tab(ext,'Hora extra','<span class="pos">+'+dur(tExt,false)+'</span>')+
       '<h4>Horas faltantes</h4>'+tab(fal,'Faltou','<span class="neg">−'+dur(tFal,false)+'</span>');
@@ -289,7 +300,7 @@ async function relatorio(){if(!verPes)return;ultRel=null;$('rXls').disabled=true
 // ---- equipe (só consultor) ----
 async function carregarEquipe(){try{const {pessoas}=await api('GET','&acao=equipe');
   $('eqL').innerHTML=pessoas.length?pessoas.map(p=>'<div class="p"><span><b>'+esc(p.nome)+'</b>'+(p.admin?'<span class="tag">admin</span>':'')+'<br><small>'+esc(p.usuario)+'</small></span><button class="ghost" data-ver="'+p.id+'">Relatório</button><button class="alt" data-sen="'+p.id+'" data-n="'+esc(p.nome)+'">Nova senha</button>'+(p.id===eu.id?'':'<button class="ghost" data-rm="'+p.id+'" data-n="'+esc(p.nome)+'">Remover</button>')+'</div>').join(''):'<p style="font-size:14px;color:var(--mu)">Ninguém cadastrado ainda.</p>';
-  $('rPes').innerHTML='<option value="" disabled>Escolha uma pessoa</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+'</option>').join('');$('rPes').value=verPes;nomes=Object.fromEntries(pessoas.map(p=>[p.id,p.nome]))}
+  $('rPes').innerHTML='<option value="" disabled>Escolha uma pessoa</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+'</option>').join('');$('rPes').value=verPes;nomes=Object.fromEntries(pessoas.map(p=>[p.id,p.nome]));criadoEm=Object.fromEntries(pessoas.map(p=>[p.id,p.criado_em?diaLocal(p.criado_em):'']))}
   catch(e){$('eqL').textContent=e.msg||'Erro ao carregar a equipe.'}}
 $('hPes').onchange=()=>{verPes=$('hPes').value;$('hist').textContent='Carregando…';carregar()};
 $('eqL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;

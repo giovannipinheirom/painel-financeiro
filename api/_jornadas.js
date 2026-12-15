@@ -104,7 +104,7 @@ export async function jornadas(req, res) {
   if (acao === 'equipe') {
     if (!eu.admin) throw new HttpError(403, 'Só administradores gerenciam a equipe.');
     if (req.method === 'GET') {
-      const pessoas = await sql`select id, nome, usuario, departamento, admin from equipe order by admin, lower(departamento), lower(nome)`;
+      const pessoas = await sql`select id, nome, usuario, departamento, admin, criado_em from equipe order by admin, lower(departamento), lower(nome)`;
       return res.json({ pessoas });
     }
     if (req.method === 'POST') {
