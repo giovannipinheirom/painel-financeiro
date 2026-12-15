@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Inova com Valor · Cronômetro</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<meta name="theme-color" content="#902884">
+<style>
+:root{--m:#902884;--a:#566BAF;--bg:#f5f4fa;--card:#fff;--tx:#1f1b2e;--mu:#6b6880}
+@media(prefers-color-scheme:dark){:root{--bg:#14121c;--card:#1e1b29;--tx:#f1eff7;--mu:#a19db3}}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px}
+header{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
+header img{height:40px}
+header a{color:var(--mu);text-decoration:none;font-size:14px;font-weight:500}
+.card{width:100%;max-width:560px;background:var(--card);border-radius:24px;padding:32px 26px;box-shadow:0 18px 44px -16px rgba(48,24,88,.25);text-align:center;border-top:5px solid transparent;border-image:linear-gradient(90deg,var(--m),var(--a)) 1}
+.st{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.time{font-size:clamp(56px,16vw,88px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;background:linear-gradient(90deg,var(--m),var(--a));-webkit-background-clip:text;background-clip:text;color:transparent;margin:6px 0}
+.meta{color:var(--mu);font-size:14px}
+.bar{height:10px;background:rgba(127,127,160,.18);border-radius:9px;margin:22px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--m),var(--a));transition:width .5s}
+.info{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px}
+.info div{background:rgba(127,127,160,.08);border-radius:14px;padding:12px 6px}
+.info b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.info span{font-size:12px;color:var(--mu)}
+.btns{display:grid;gap:10px}
+button,.ponto{font:600 15px Inter,sans-serif;border:0;border-radius:14px;padding:14px;cursor:pointer;color:#fff;background:var(--m);text-decoration:none;display:block}
+button.alt{background:var(--a)}
+button.ghost{background:transparent;color:var(--mu);border:1px solid rgba(127,127,160,.3)}
+button:disabled{opacity:.4;cursor:default}
+.ponto{background:linear-gradient(90deg,var(--m),var(--a));margin-top:18px}
+.log{margin-top:20px;text-align:left;font-size:13px;color:var(--mu);line-height:1.8}
+.done .time{background:none;color:#2e9d5b}
+</style>
+</head>
+<body>
+<header><img src="/img/logo.png" alt="inova com valor"><a href="/#">← Voltar ao painel</a></header>
+<main class="card" id="card">
+  <div class="st" id="st">Pronto para começar</div>
+  <div class="time" id="tm">00:00:00</div>
+  <div class="meta" id="meta">Meta: 08:24 de trabalho</div>
+  <div class="bar"><i id="br"></i></div>
+  <div class="info">
+    <div><b id="iIni">--:--</b><span>Entrada</span></div>
+    <div><b id="iAlm">00:00</b><span>Almoço</span></div>
+    <div><b id="iSai">--:--</b><span>Saída prevista</span></div>
+  </div>
+  <div class="btns">
+    <button id="bIni">Iniciar expediente</button>
+    <button class="alt" id="bAlm" disabled>Começar almoço</button>
+    <button class="alt" id="bHora" disabled>Almoço de 1 hora concluído</button>
+    <button class="ghost" id="bZer">Zerar</button>
+  </div>
+  <a class="ponto" href="https://app2.pontomais.com.br/meu-perfil" target="_blank" rel="noopener">Bater o ponto (PontoMais) ↗</a>
+  <div class="log" id="log"></div>
+</main>
+<script>
+const META=(8*60+24)*60e3,K='cronometro-ponto',$=id=>document.getElementById(id);
+let s=JSON.parse(localStorage.getItem(K)||'null')||{ini:null,alm:[],almIni:null,log:[]};
+const save=()=>localStorage.setItem(K,JSON.stringify(s));
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const dur=(ms,sec=true)=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms/6e4)%60,x=Math.floor(ms/1e3)%60;return [h,m].concat(sec?[x]:[]).map(n=>String(n).padStart(2,'0')).join(':')};
+const lunch=now=>s.alm.reduce((a,p)=>a+p[1]-p[0],0)+(s.almIni?now-s.almIni:0);
+const reg=t=>{s.log.push(hm(Date.now())+' · '+t);save()};
+function tick(){
+  const now=Date.now(),L=lunch(now),w=s.ini?Math.min(META,now-s.ini-L):0,done=s.ini&&w>=META;
+  $('tm').textContent=dur(w);$('br').style.width=(w/META*100)+'%';
+  $('iIni').textContent=s.ini?hm(s.ini):'--:--';$('iAlm').textContent=dur(L,false);
+  $('iSai').textContent=s.ini?hm(s.ini+META+L):'--:--';
+  $('meta').textContent=done?'Meta de 08:24 cumprida!':'Faltam '+dur(META-w)+' de 08:24';
+  $('st').textContent=!s.ini?'Pronto para começar':done?'Expediente concluído':s.almIni?'No almoço · '+dur(now-s.almIni):'Trabalhando';
+  $('card').classList.toggle('done',!!done);
+  $('bIni').disabled=!!s.ini;
+  $('bAlm').disabled=!s.ini||done;$('bAlm').textContent=s.almIni?'Terminar almoço':'Começar almoço';
+  $('bHora').disabled=!s.ini||done||!!s.almIni;
+  $('log').innerHTML=s.log.map(l=>'• '+l).join('<br>');
+  if(done&&!s.fim){s.fim=1;reg('Meta de 08:24 atingida');try{new Notification('Expediente concluído! Hora de bater o ponto.')}catch(e){}}
+}
+$('bIni').onclick=()=>{s.ini=Date.now();reg('Início do expediente');try{Notification.requestPermission()}catch(e){}tick()};
+$('bAlm').onclick=()=>{const n=Date.now();if(s.almIni){s.alm.push([s.almIni,n]);s.almIni=null;reg('Fim do almoço')}else{s.almIni=n;reg('Início do almoço')}save();tick()};
+$('bHora').onclick=()=>{const n=Date.now();s.alm.push([n-36e5,n]);reg('Almoço de 1 hora registrado');tick()};
+$('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s={ini:null,alm:[],almIni:null,log:[]};save();tick()}};
+tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
