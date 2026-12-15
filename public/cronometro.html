@@ -107,8 +107,7 @@ header .usr button{padding:7px 12px;font-size:13px;border-radius:10px}
   <form id="eqF">
     <label>Nome<input id="eNome" required maxlength="80"></label>
     <label>E-mail<input id="eUsu" type="email" required maxlength="80" autocapitalize="none" placeholder="nome@inovacomvalor.com.br"></label>
-    <label>Departamento<input id="eDep" maxlength="60"></label>
-    <label>Senha (mín. 6 caracteres)<input id="eSen" required minlength="6"></label>
+    <label class="full">Senha (mín. 6 caracteres)<input id="eSen" required minlength="6"></label>
     <div class="err full" id="eErr"></div>
     <button class="full" type="submit">Adicionar pessoa</button>
   </form>
@@ -162,8 +161,8 @@ async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+enc
 async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','&dia='+d+(verPes?'&pessoa='+encodeURIComponent(verPes):''))}catch(e){}carregar()}}
 // ---- equipe (só consultor) ----
 async function carregarEquipe(){try{const {pessoas}=await api('GET','&acao=equipe');
-  $('eqL').innerHTML=pessoas.length?pessoas.map(p=>'<div class="p"><span><b>'+esc(p.nome)+'</b>'+(p.admin?'<span class="tag">admin</span>':'')+'<br><small>'+esc(p.usuario)+(p.departamento?' · '+esc(p.departamento):'')+'</small></span><button class="ghost" data-ver="'+p.id+'">Histórico</button><button class="alt" data-sen="'+p.id+'" data-n="'+esc(p.nome)+'">Nova senha</button>'+(p.id===eu.id?'':'<button class="ghost" data-rm="'+p.id+'" data-n="'+esc(p.nome)+'">Remover</button>')+'</div>').join(''):'<p style="font-size:14px;color:var(--mu)">Ninguém cadastrado ainda.</p>';
-  $('hPes').innerHTML='<option value="" disabled>Escolha uma pessoa</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+(p.departamento?' · '+esc(p.departamento):'')+'</option>').join('');$('hPes').value=verPes;$('hPes').hidden=!pessoas.length}
+  $('eqL').innerHTML=pessoas.length?pessoas.map(p=>'<div class="p"><span><b>'+esc(p.nome)+'</b>'+(p.admin?'<span class="tag">admin</span>':'')+'<br><small>'+esc(p.usuario)+'</small></span><button class="ghost" data-ver="'+p.id+'">Histórico</button><button class="alt" data-sen="'+p.id+'" data-n="'+esc(p.nome)+'">Nova senha</button>'+(p.id===eu.id?'':'<button class="ghost" data-rm="'+p.id+'" data-n="'+esc(p.nome)+'">Remover</button>')+'</div>').join(''):'<p style="font-size:14px;color:var(--mu)">Ninguém cadastrado ainda.</p>';
+  $('hPes').innerHTML='<option value="" disabled>Escolha uma pessoa</option>'+pessoas.map(p=>'<option value="'+p.id+'">'+esc(p.nome)+'</option>').join('');$('hPes').value=verPes;$('hPes').hidden=!pessoas.length}
   catch(e){$('eqL').textContent=e.msg||'Erro ao carregar a equipe.'}}
 $('hPes').onchange=()=>{verPes=$('hPes').value;$('hist').textContent='Carregando…';carregar()};
 $('eqL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
@@ -173,7 +172,7 @@ $('eqL').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.rm&&confirm('Remover '+b.dataset.n+'? O login deixa de funcionar e o histórico dessa pessoa é apagado.')){
     try{await api('DELETE','&acao=equipe&id='+encodeURIComponent(b.dataset.rm))}catch(x){alert(x.msg)}if(verPes===b.dataset.rm){verPes='';carregar()}carregarEquipe()}};
 $('eqF').onsubmit=async e=>{e.preventDefault();$('eErr').textContent='';
-  try{await api('POST','&acao=equipe',{nome:$('eNome').value.trim(),usuario:$('eUsu').value.trim().toLowerCase(),departamento:$('eDep').value.trim(),senha:$('eSen').value});
+  try{await api('POST','&acao=equipe',{nome:$('eNome').value.trim(),usuario:$('eUsu').value.trim().toLowerCase(),senha:$('eSen').value});
     $('eErr').textContent='Pronto! Passe o e-mail e a senha para a pessoa.';$('eqF').reset();carregarEquipe()}
   catch(x){$('eErr').textContent=x.msg}};
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
