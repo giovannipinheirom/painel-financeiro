@@ -134,7 +134,7 @@ body.adm .vivo,body.adm .rel,body.adm .eq,body.adm header{max-width:1000px}
   <div class="vgrid" id="vGrid">Carregando…</div>
 </section>
 <section class="rel" id="rel" hidden>
-  <div class="hh"><h3>Relatório</h3><div class="ctl"><select id="rPes"></select><input type="month" id="rMes"><button class="ghost" id="rImp" type="button">Imprimir</button></div></div>
+  <div class="hh"><h3>Relatório</h3><div class="ctl"><select id="rPes"></select><input type="month" id="rMes"><button class="alt" id="rXls" type="button" disabled>Exportar Excel</button><button class="ghost" id="rImp" type="button">Imprimir</button></div></div>
   <div class="ph" id="rPh"></div>
   <div id="relC" class="vazio">Escolha uma pessoa (ou clique no cartão dela acima).</div>
 </section>
@@ -223,12 +223,49 @@ function pintarVivo(){if(!vivo)return;const agora=Date.now()+difRel,cont={trab:0
   $('vRes').textContent=cont.trab+' trabalhando · '+cont.alm+' no almoço · '+cont.fim+' encerraram · '+cont.nao+' não iniciaram';
 }
 $('vGrid').onclick=e=>{const c=e.target.closest('.vc');if(c)abrirRel(c.dataset.p)};
+// ---- exportar para Excel (.xlsx gerado aqui mesmo, sem biblioteca) ----
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function zip(arqs){const enc=new TextEncoder(),partes=[],cent=[];let off=0;
+  for(const [nome,txt] of arqs){const n=enc.encode(nome),d=enc.encode(txt),c=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,n.length,true);
+    partes.push(new Uint8Array(h.buffer),n,d);
+    const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);
+    cent.push(new Uint8Array(e.buffer),n);off+=30+n.length+d.length}
+  const tam=cent.reduce((a,x)=>a+x.length,0),f=new DataView(new ArrayBuffer(22));f.setUint32(0,0x06054b50,true);f.setUint16(8,arqs.length,true);f.setUint16(10,arqs.length,true);f.setUint32(12,tam,true);f.setUint32(16,off,true);
+  return new Blob([...partes,...cent,new Uint8Array(f.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+// células: texto, {n:número, s:estilo} (estilos: 1 data, 2 hora, 3 duração [h]:mm, 4 negrito)
+const xe=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const colL=i=>{let s='';i++;while(i){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=(i-1-r)/26}return s};
+function planilha(linhas,larg){return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+larg.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+
+  linhas.map((l,r)=>'<row r="'+(r+1)+'">'+l.map((c,i)=>{const ref=colL(i)+(r+1);if(c==null||c==='')return '';
+    if(typeof c==='object')return c.n==null?(c.t?'<c r="'+ref+'" t="inlineStr" s="'+(c.s||0)+'"><is><t>'+xe(c.t)+'</t></is></c>':''):'<c r="'+ref+'" s="'+(c.s||0)+'"><v>'+c.n+'</v></c>';
+    return '<c r="'+ref+'" t="inlineStr"'+(r===0?' s="4"':'')+'><is><t xml:space="preserve">'+xe(c)+'</t></is></c>'}).join('')+'</row>').join('')+'</sheetData></worksheet>'}
+const xDia=d=>({n:Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10))/864e5+25569,s:1});
+const xHora=ts=>{if(!ts)return '';const x=new Date(ts);return {n:(x.getHours()*60+x.getMinutes())/1440,s:2}};
+const xDur=ms=>({n:Math.round(Math.max(0,ms)/6e4)/1440,s:3});
+const xSaldo=ms=>(ms>=0?'+':'−')+dur(Math.abs(ms),false);
+function exportarExcel(){const r=ultRel;if(!r)return;
+  const alm=d=>{const e=d.estado||{};const a=(e.alm||[]).map(p=>hm(p[0])+'–'+hm(p[1]));if(e.almIni)a.push(hm(e.almIni)+'–…');return a.join(', ')};
+  const pontos=[['Dia','Dia da semana','Entrada','Almoço (horários)','Almoço (total)','Saída','Trabalhado','Saldo','Observação']].concat(r.L.map(d=>[xDia(d.dia),new Date(d.dia+'T12:00').toLocaleDateString('pt-BR',{weekday:'long'}),xHora(d.entrada),alm(d),xDur(d.estado?sumAlm(d.estado,d.saida?+new Date(d.saida):Date.now()):d.almoco_ms),xHora(d.saida),xDur(d.w),d.andamento?'':xSaldo(d.saldo),d.andamento?'em andamento':d.saida?'':'sem saída registrada']));
+  const lista=(rows,rot)=>[['Dia','Entrada','Saída','Trabalhado',rot]].concat(rows.map(d=>[xDia(d.dia),xHora(d.entrada),xHora(d.saida),xDur(d.w),xDur(Math.abs(d.saldo))])).concat([[{t:'Total',s:4},'','','',{...xDur(rows.reduce((a,d)=>a+Math.abs(d.saldo),0)),s:5}]]);
+  const resumo=[['Relatório de ponto',''],['Pessoa',r.nome],['Mês',r.nomeMes],['Jornada','08:24 por dia'],['Dias com ponto',{n:r.L.length}],['Horas trabalhadas',xDur(r.tTrab)],['Hora extra',xDur(r.tExt)],['Dias com hora extra',{n:r.ext.length}],['Horas faltantes',xDur(r.tFal)],['Dias com horas faltantes',{n:r.fal.length}],['Saldo do mês',xSaldo(r.tExt-r.tFal)],['Gerado em',new Date().toLocaleString('pt-BR')]];
+  const abas=[['Resumo',resumo,[26,30]],['Pontos',pontos,[12,15,10,26,14,10,12,10,24]],['Hora extra',lista(r.ext,'Hora extra'),[12,10,10,12,12]],['Horas faltantes',lista(r.fal,'Faltou'),[12,10,10,12,12]]];
+  const ws='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const arqs=[['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+abas.map((a,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook '+ws+'><sheets>'+abas.map((a,i)=>'<sheet name="'+a[0]+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+abas.map((a,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(abas.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="[h]:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="166" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ...abas.map((a,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',planilha(a[1],a[2])])];
+  const u=URL.createObjectURL(zip(arqs)),l=document.createElement('a');l.href=u;l.download='Ponto - '+r.nome.replace(/[\\/:*?"<>|]/g,'')+' - '+r.mes+'.xlsx';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 // ---- administração: relatório da pessoa ----
 function abrirRel(id){verPes=id;$('rPes').value=id;relatorio();$('rel').scrollIntoView({behavior:'smooth'})}
-$('rPes').onchange=()=>{verPes=$('rPes').value;relatorio()};$('rMes').onchange=()=>relatorio();$('rImp').onclick=()=>print();
+$('rPes').onchange=()=>{verPes=$('rPes').value;relatorio()};$('rMes').onchange=()=>relatorio();$('rImp').onclick=()=>print();$('rXls').onclick=()=>exportarExcel();
 const sinal=ms=>ms>=0?'<span class="pos">+'+dur(ms,false)+'</span>':'<span class="neg">−'+dur(-ms,false)+'</span>';
 const diaBR=d=>{const x=new Date(d+'T12:00');return d.split('-').reverse().slice(0,2).join('/')+' <small>'+x.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')+'</small>'};
-async function relatorio(){if(!verPes)return;const mes=$('rMes').value||hoje().slice(0,7);$('relC').className='';$('relC').textContent='Carregando…';
+let ultRel=null;
+async function relatorio(){if(!verPes)return;ultRel=null;$('rXls').disabled=true;const mes=$('rMes').value||hoje().slice(0,7);$('relC').className='';$('relC').textContent='Carregando…';
   const [a,m]=mes.split('-'),nomeMes=new Date(+a,+m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   $('rPh').innerHTML='<b>'+esc(nomes[verPes]||'')+'</b> · '+nomeMes+' · jornada de 08:24';
   try{const {dias}=await api('GET','&pessoa='+encodeURIComponent(verPes)+'&mes='+mes);
@@ -241,6 +278,7 @@ async function relatorio(){if(!verPes)return;const mes=$('rMes').value||hoje().s
       return {...d,w,andamento,saldo:w-META,alms:alms.length?alms.join('<br>'):(d.almoco_ms?dur(d.almoco_ms,false):'—')}});
     const fechados=L.filter(d=>!d.andamento),ext=fechados.filter(d=>d.saldo>0),fal=fechados.filter(d=>d.saldo<0);
     const tot=k=>k.reduce((a,d)=>a+d.saldo,0),tExt=tot(ext),tFal=-tot(fal),tTrab=L.reduce((a,d)=>a+d.w,0);
+    ultRel={nome:nomes[verPes]||'',mes,nomeMes,L,ext,fal,tExt,tFal,tTrab};$('rXls').disabled=false;
     const linhaP=d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+d.alms+'</td><td>'+(d.saida?hm(d.saida):d.andamento?'<small>em andamento</small>':'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+(d.andamento?'<small>—</small>':sinal(d.saldo))+'</td><td><button class="ghost" style="padding:3px 8px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>';
     const tab=(lista,rot,campo,total)=>lista.length?'<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Trabalhado</th><th>'+rot+'</th></tr>'+lista.map(d=>'<tr><td>'+diaBR(d.dia)+'</td><td>'+(d.entrada?hm(d.entrada):'—')+'</td><td>'+(d.saida?hm(d.saida):'<small>sem saída</small>')+'</td><td>'+dur(d.w,false)+'</td><td>'+sinal(d.saldo)+'</td></tr>').join('')+'<tr><th colspan="4">Total</th><th>'+campo+'</th></tr></table>':'<div class="vazio">Nenhum dia com '+rot.toLowerCase()+' neste mês.</div>';
     $('relC').innerHTML='<div class="tiles"><div><b>'+L.length+'</b><span>dias com ponto</span></div><div><b>'+dur(tTrab,false)+'</b><span>horas trabalhadas</span></div><div><b class="pos">+'+dur(tExt,false)+'</b><span>hora extra ('+ext.length+' dia'+(ext.length===1?'':'s')+')</span></div><div><b class="neg">−'+dur(tFal,false)+'</b><span>horas faltantes ('+fal.length+' dia'+(fal.length===1?'':'s')+')</span></div><div><b>'+sinal(tExt-tFal)+'</b><span>saldo do mês</span></div></div>'+
