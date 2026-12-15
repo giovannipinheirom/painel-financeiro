@@ -12,6 +12,7 @@
 :root{--m:#902884;--a:#566BAF;--bg:#f5f4fa;--card:#fff;--tx:#1f1b2e;--mu:#6b6880}
 @media(prefers-color-scheme:dark){:root{--bg:#14121c;--card:#1e1b29;--tx:#f1eff7;--mu:#a19db3}}
 *{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
 body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px}
 header{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}
 header img{height:40px}
@@ -60,6 +61,7 @@ button:disabled{opacity:.4;cursor:default}
     <button id="bIni">Iniciar expediente</button>
     <button class="alt" id="bAlm" disabled>Começar almoço</button>
     <button class="alt" id="bHora" disabled>Almoço de 1 hora concluído</button>
+    <button class="ghost" id="bDes" hidden>↶ Desfazer: <span id="dDes"></span></button>
     <button class="ghost" id="bZer">Zerar</button>
   </div>
   <a class="ponto" href="https://app2.pontomais.com.br/meu-perfil" target="_blank" rel="noopener">Bater o ponto (PontoMais) ↗</a>
@@ -101,12 +103,18 @@ function tick(){
   $('bIni').disabled=!!s.ini;
   $('bAlm').disabled=!s.ini||done;$('bAlm').textContent=s.almIni?'Terminar almoço':'Começar almoço';
   $('bHora').disabled=!s.ini||done||!!s.almIni;
+  const ult=(s.desf||[]).slice(-1)[0];$('bDes').hidden=!ult;if(ult)$('dDes').textContent=NOMES[ult];
   $('log').innerHTML=s.log.map(l=>'• '+l).join('<br>');
   if(done&&!s.fim){s.fim=1;reg('Meta de 08:24 atingida');try{new Notification('Expediente concluído! Hora de bater o ponto.')}catch(e){}}
 }
 $('bIni').onclick=()=>{s.ini=Date.now();s.dia=hoje();reg('Início do expediente');try{Notification.requestPermission()}catch(e){}tick()};
-$('bAlm').onclick=()=>{const n=Date.now();if(s.almIni){s.alm.push([s.almIni,n]);s.almIni=null;reg('Fim do almoço')}else{s.almIni=n;reg('Início do almoço')}save();tick()};
-$('bHora').onclick=()=>{const n=Date.now();s.alm.push([n-36e5,n]);reg('Almoço de 1 hora registrado');tick()};
+const NOMES={ini:'início do almoço',fim:'fim do almoço',hora:'almoço de 1 hora'};
+const marca=t=>{(s.desf=s.desf||[]).push(t)};
+$('bAlm').onclick=()=>{const n=Date.now();if(s.almIni){s.alm.push([s.almIni,n]);s.almIni=null;marca('fim');reg('Fim do almoço')}else{s.almIni=n;marca('ini');reg('Início do almoço')}tick()};
+$('bHora').onclick=()=>{const n=Date.now();s.alm.push([n-36e5,n]);marca('hora');reg('Almoço de 1 hora registrado');tick()};
+$('bDes').onclick=()=>{const t=(s.desf||[]).pop();if(!t)return;
+  if(t==='ini')s.almIni=null;else if(t==='fim')s.almIni=s.alm.pop()[0];else s.alm.pop();
+  s.fim=0;reg('Desfeito: '+NOMES[t]);tick()};
 $('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s={ini:null,alm:[],almIni:null,log:[]};save();tick()}};
 tick();setInterval(tick,1000);carregar();setInterval(()=>{if(s.ini&&!s.fim)enviar()},5*60e3);
 </script>
