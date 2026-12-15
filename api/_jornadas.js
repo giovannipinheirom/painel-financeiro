@@ -15,6 +15,19 @@ import { db, ehAdmin, corpo, HttpError, novoId, hashSenha, confereSenha, texto,
 const DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 const USU_OK = /^[a-z0-9._@+-]{3,80}$/; // normalmente o e-mail
 const CONSULTOR = 'consultor';
+// Equipe inicial (só hash da senha). Entra uma única vez, quando a tabela da equipe ainda está vazia:
+// quem for removido depois pelo /admin não volta.
+const EQUIPE_INICIAL = [
+  ['5p9vcggrys46', 'galmeida', 'galmeida@inovacomvalor.com.br', 's1$RAnv64WyeKngowH7G0kh8A$tgesvvc2ytT-QsdpxPUPDeTv06b7ltLQH_Zci6tl1SQ', false],
+  ['5r2uixzyeawx', 'd.silva', 'd.silva@inovacomvalor.com.br', 's1$jcwPUFxFDkLBhvm4mINMyw$5Pv4vUk9O0_Zn3ssXLV3ShzJ5Lk33q-uJx9H9xXfh-E', false],
+  ['ng2c7ivs3cf2', 'mfsantos', 'mfsantos@inovacomvalor.com.br', 's1$Hfzgqsk7ulcPAby8Uz6Ejg$6ok8DVqWtHao-mDl05wCHgu7C6IM7uckfCVuUcKj_tw', false],
+  ['m9j8dn6w7vzr', 'rony', 'rony@inovacomvalor.com.br', 's1$x8TOEy9-IfqWttKoE3_nnw$ntEo23ueYpayLNb5vp9xn0YFKyMFT_QFfRrcNavkvHM', false],
+  ['xzkrx74htc7t', 'mluzia', 'mluzia@inovacomvalor.com.br', 's1$hQEFgqZ7H6u7eYniuAR6Ng$khzMx_GNl2yJNVldrwfEN-AUNb0rrjqwIm5gN600Fng', false],
+  ['ms6rrnzyuy3t', 'd.sousa', 'd.sousa@inovacomvalor.com.br', 's1$HRmjJnca4QJ1kPXyk6Nypw$aVFihj18ttVBVFHgrqpxxljS-9s7C-_mT3iqkdWQp2Q', false],
+  ['5tsvu5atmh6t', 'lfreitas', 'lfreitas@inovacomvalor.com.br', 's1$A-kaSP1LQP5I_d0Kz7Zg2Q$UnxnU29FCaRaxbKt8UvaesM-LKV5hOrIA1gfz3s30OY', false],
+  ['vpef67j72fn8', 'giovanni.pinheirome', 'giovanni.pinheirome@gmail.com', 's1$oeXziLwgBghxsA74idSnvw$7Hwxf_q7s-E8e7P3Iy7LiAReHfhZ9B3qTbU7WhV5cOQ', true],
+  ['kzkv6esmr53t', 'lmarcon', 'lmarcon@inovacomvalor.com.br', 's1$Jg3-lsCWLWH8ZLnsQ-r39Q$t9tA4bwBcQOR5aVJQSysG4601A59A0sKlbOQF8g7POg', true],
+];
 let tabelas = null;
 async function banco() {
   const sql = await db();
@@ -42,6 +55,8 @@ async function banco() {
     // administradores do cronômetro (rota /admin): veem e gerenciam a equipe; não têm acesso ao financeiro/fiscal
     await sql`alter table equipe add column if not exists admin boolean not null default false`;
     await sql`alter table equipe add column if not exists departamento text`;
+    const [{ n }] = await sql`select count(*)::int as n from equipe`;
+    if (!n) await sql`insert into equipe ${sql(EQUIPE_INICIAL.map(([id, nome, usuario, senha_hash, admin]) => ({ id, nome, usuario, senha_hash, admin })))} on conflict do nothing`;
   })().catch(e => { tabelas = null; throw e; });
   await tabelas;
   return sql;
