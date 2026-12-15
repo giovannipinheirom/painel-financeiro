@@ -33,6 +33,14 @@ button.ghost{background:transparent;color:var(--mu);border:1px solid rgba(127,12
 button:disabled{opacity:.4;cursor:default}
 .ponto{background:linear-gradient(90deg,var(--m),var(--a));margin-top:18px}
 .log{margin-top:20px;text-align:left;font-size:13px;color:var(--mu);line-height:1.8}
+.hist{width:100%;max-width:560px;margin-top:20px}
+.hist h3{font-size:16px;margin:0 0 10px 4px}
+.hist table{width:100%;border-collapse:collapse;background:var(--card);border-radius:18px;overflow:hidden;font-size:14px;font-variant-numeric:tabular-nums}
+.hist th,.hist td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(127,127,160,.15)}
+.hist th{font-size:12px;color:var(--mu);font-weight:600}
+.hist .ok{color:#2e9d5b;font-weight:600}.hist .no{color:var(--m)}
+.hist .tot{margin:10px 4px;font-size:13px;color:var(--mu)}
+.sync{font-size:12px;color:var(--mu);margin-top:10px}
 .done .time{background:none;color:#2e9d5b}
 </style>
 </head>
@@ -56,15 +64,31 @@ button:disabled{opacity:.4;cursor:default}
   </div>
   <a class="ponto" href="https://app2.pontomais.com.br/meu-perfil" target="_blank" rel="noopener">Bater o ponto (PontoMais) ↗</a>
   <div class="log" id="log"></div>
+  <div class="sync" id="sync"></div>
 </main>
+<section class="hist"><h3>Histórico</h3><div id="hist">Carregando…</div></section>
 <script>
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const META=(8*60+24)*60e3,K='cronometro-ponto',$=id=>document.getElementById(id);
 let s=JSON.parse(localStorage.getItem(K)||'null')||{ini:null,alm:[],almIni:null,log:[]};
-const save=()=>localStorage.setItem(K,JSON.stringify(s));
+if(s.ini&&!s.dia)s.dia=hoje();
+const save=()=>{localStorage.setItem(K,JSON.stringify(s));enviar()};
+async function api(m,q,b){const r=await fetch('/api/jornadas'+(q||''),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401){location.href='/#';throw 0}if(!r.ok)throw 0;return r.json()}
+function trab(now){return s.ini?Math.min(META,now-s.ini-lunch(now)):0}
+async function enviar(){if(!s.ini)return;const now=Date.now(),w=trab(now);
+  try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log});$('sync').textContent='Salvo no histórico às '+hm(now);carregar()}
+  catch(e){$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
+async function carregar(){try{const {dias}=await api('GET');
+  if(!dias.length){$('hist').textContent='Nenhum dia registrado ainda.';return}
+  const tot=dias.reduce((a,d)=>a+d.trabalhado_ms,0);
+  $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td><button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button></td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
+  catch(e){$('hist').textContent='Não foi possível carregar o histórico.'}}
+async function apagar(d){if(confirm('Apagar o dia '+d.split('-').reverse().join('/')+' do histórico?')){try{await api('DELETE','?dia='+d)}catch(e){}carregar()}}
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 const dur=(ms,sec=true)=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),m=Math.floor(ms/6e4)%60,x=Math.floor(ms/1e3)%60;return [h,m].concat(sec?[x]:[]).map(n=>String(n).padStart(2,'0')).join(':')};
 const lunch=now=>s.alm.reduce((a,p)=>a+p[1]-p[0],0)+(s.almIni?now-s.almIni:0);
 const reg=t=>{s.log.push(hm(Date.now())+' · '+t);save()};
+if(s.dia&&s.dia!==hoje()){enviar();s={ini:null,alm:[],almIni:null,log:[]};localStorage.setItem(K,JSON.stringify(s))}
 function tick(){
   const now=Date.now(),L=lunch(now),w=s.ini?Math.min(META,now-s.ini-L):0,done=s.ini&&w>=META;
   $('tm').textContent=dur(w);$('br').style.width=(w/META*100)+'%';
@@ -79,11 +103,11 @@ function tick(){
   $('log').innerHTML=s.log.map(l=>'• '+l).join('<br>');
   if(done&&!s.fim){s.fim=1;reg('Meta de 08:24 atingida');try{new Notification('Expediente concluído! Hora de bater o ponto.')}catch(e){}}
 }
-$('bIni').onclick=()=>{s.ini=Date.now();reg('Início do expediente');try{Notification.requestPermission()}catch(e){}tick()};
+$('bIni').onclick=()=>{s.ini=Date.now();s.dia=hoje();reg('Início do expediente');try{Notification.requestPermission()}catch(e){}tick()};
 $('bAlm').onclick=()=>{const n=Date.now();if(s.almIni){s.alm.push([s.almIni,n]);s.almIni=null;reg('Fim do almoço')}else{s.almIni=n;reg('Início do almoço')}save();tick()};
 $('bHora').onclick=()=>{const n=Date.now();s.alm.push([n-36e5,n]);reg('Almoço de 1 hora registrado');tick()};
 $('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s={ini:null,alm:[],almIni:null,log:[]};save();tick()}};
-tick();setInterval(tick,1000);
+tick();setInterval(tick,1000);carregar();setInterval(()=>{if(s.ini&&!s.fim)enviar()},5*60e3);
 </script>
 </body>
 </html>
