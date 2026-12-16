@@ -248,7 +248,7 @@ const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 /* ---------- tema claro / escuro / azul ---------- */
 // O azul usa as regras do escuro (data-theme="dark") com data-azul: os cinzas viram azul-marinho (scripts/tema-azul.mjs).
 const TEMA = {
-  escolha(){ try{ return localStorage.getItem('tema') || 'auto'; }catch(e){ return 'auto'; } },
+  escolha(){ return 'azul'; },   // o sistema usa só o tema azul
   escuro(){ return document.documentElement.dataset.theme === 'dark'; },
   azul(){ return !!document.documentElement.dataset.azul; },
   aplicar(avisar=true){

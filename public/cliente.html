@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/img/favicon.png">
-<meta name="theme-color" content="#902884">
-<script>try{var t=localStorage.getItem('tema'),h=document.documentElement;h.dataset.theme=(t==='escuro'||t==='azul'||(t!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light';if(t==='azul')h.dataset.azul='1'}catch(e){}</script>
+<meta name="theme-color" content="#0f2142">
+<script>document.documentElement.dataset.theme='dark';document.documentElement.dataset.azul='1'</script>
 <link rel="stylesheet" href="/styles.css">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -19,7 +19,7 @@
 <header class="top"><div class="topin">
   <button class="sidebtn" id="bSide" type="button" title="Mostrar ou esconder a barra lateral" aria-label="Barra lateral" data-ic="side"></button>
   <div class="brandmini"><img class="ic" src="/img/icone.png" alt=""><img class="wm" src="/img/marca.png" alt="inova com valor"><span class="app">Evolução Financeira</span></div>
-  <div class="topright"><button class="tembtn" id="bTema" type="button" aria-label="Tema"></button><button class="btn sm" id="bSair" hidden>Sair</button></div>
+  <div class="topright"><button class="tembtn" id="bTema" hidden type="button" aria-label="Tema"></button><button class="btn sm" id="bSair" hidden>Sair</button></div>
 </div></header>
 
 <aside class="side" id="side" aria-label="Navegação">

@@ -7,14 +7,14 @@
 <title>Inova com Valor · Cronômetro</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/img/favicon.png">
-<meta name="theme-color" content="#902884">
+<meta name="theme-color" content="#0f2142">
 <link rel="manifest" href="/cronometro.webmanifest">
 <link rel="apple-touch-icon" href="/img/app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cronômetro">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>try{var t=localStorage.getItem('tema'),h=document.documentElement;h.dataset.theme=(t==='escuro'||t==='azul'||(t!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light';if(t==='azul')h.dataset.azul='1'}catch(e){}</script>
+<script>document.documentElement.dataset.theme='dark';document.documentElement.dataset.azul='1'</script>
 <style>
 :root{--m:#902884;--a:#566BAF;--bg:#f5f4fa;--card:#fff;--tx:#1f1b2e;--mu:#6b6880;--lk:#566BAF}
 /* temas: o mesmo escolhido no painel (localStorage 'tema': auto, escuro, azul ou claro) */
@@ -116,7 +116,7 @@ body.adm .vivo,body.adm .rel,body.adm .eq,body.adm header{max-width:1000px}
 </style>
 </head>
 <body>
-<header><img src="/img/logo.png" alt="inova com valor" id="logo"><div class="dir"><div class="usr" id="usr" hidden><span id="usrNome"></span><button class="ghost" id="bSair">Sair</button></div><button class="tembtn" id="bTema" type="button" aria-label="Tema"></button></div></header>
+<header><img src="/img/logo.png" alt="inova com valor" id="logo"><div class="dir"><div class="usr" id="usr" hidden><span id="usrNome"></span><button class="ghost" id="bSair">Sair</button></div><button class="tembtn" id="bTema" hidden type="button" aria-label="Tema"></button></div></header>
 <form class="login" id="login" hidden>
   <h1 id="lTit">Cronômetro da jornada</h1>
   <p id="lSub">Entre com o seu e-mail e a senha que você recebeu.</p>
@@ -177,10 +177,10 @@ const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-16-app-celular';
+const VERSAO='2026-12-16-so-azul';
 // ---- tema (mesma escolha do painel) ----
 const TEMAS=['auto','escuro','azul','claro'],TEMA_NOME={auto:'automático (segue o sistema)',escuro:'escuro',azul:'azul',claro:'claro'};
-function aplicarTema(){let e='auto';try{e=localStorage.getItem('tema')||'auto'}catch(x){}
+function aplicarTema(){const e='azul'; // o sistema usa só o tema azul
   const h=document.documentElement,az=e==='azul',d=az||e==='escuro'||(e==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   h.dataset.theme=d?'dark':'light';if(az)h.dataset.azul='1';else delete h.dataset.azul;
   document.querySelector('meta[name="theme-color"]').content=az?'#0f2142':d?'#14121c':'#902884';

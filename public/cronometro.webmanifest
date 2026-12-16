@@ -4,8 +4,8 @@
   "start_url": "/cronometro.html",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#902884",
+  "background_color": "#0f2142",
+  "theme_color": "#0f2142",
   "icons": [
     { "src": "/img/app-180.png", "sizes": "180x180", "type": "image/png" },
     { "src": "/img/app-512.png", "sizes": "512x512", "type": "image/png" }
