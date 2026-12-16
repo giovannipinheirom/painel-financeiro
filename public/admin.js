@@ -781,19 +781,36 @@ function desenharRepasses(){
   $('repResumo').textContent = rep.itens.length
     ? `${R.pend.length} em aberto · ${curto(soma(R.pend))}${atr.length ? ` · ${atr.length} atrasado(s)` : ''}${R.antigos.length ? ` · ${R.antigos.length} antigo(s) para conferir` : ''}`
     : 'nenhuma planilha importada';
-  $('repDrop').classList.toggle('mini', !!rep.itens.length);
-  const MAX = 15;
-  $('repLista').innerHTML = !rep.itens.length ? '' : `<div class="cscroll"><table class="ctab rept">
-      <thead><tr><th>Fornecedor</th><th>Banco</th><th>Dados bancários (ag · conta · PIX)</th><th class="cd2">Solicitado</th><th class="cd2">Pagar até</th><th>Situação</th><th class="cv2">Valor (R$)</th></tr></thead><tbody>
-      ${R.pend.slice(0,MAX).map(i=>`<tr class="${i.atraso?'erro':''}"><td>${esc(i.f||'—')}</td><td>${esc(i.b||'—')}</td><td class="banc" title="clique para copiar">${dadosBanc(i)||'—'}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td>
-        <td>${i.atraso ? `<span class="neg">${-i.dias} dia(s) útil(eis) de atraso</span>` : i.dias===0 ? 'vence hoje' : `faltam ${i.dias} dia(s) útil(eis)`}</td><td>${brl2(i.v)}</td></tr>`).join('')
-        || '<tr><td colspan="7">Nenhum repasse em aberto.</td></tr>'}
-      ${R.antigos.length ? `<tr class="grupo"><td colspan="7">Antigos sem "OK" na planilha (mais de 60 dias): provavelmente já pagos, confira</td></tr>`
-        + R.antigos.map(i=>`<tr class="pass"><td>${esc(i.f||'—')}</td><td>${esc(i.b||'—')}</td><td class="banc">${dadosBanc(i)||'—'}</td><td>${dataRep(i.s)}</td><td>${dataRep(i.vence)}</td><td>fora dos totais</td><td>${brl2(i.v)}</td></tr>`).join('') : ''}
-      </tbody></table></div>${R.pend.length>MAX ? `<small class="hint">Mostrando os ${MAX} que vencem primeiro, de ${R.pend.length} em aberto.</small>` : ''}`;
+  $('repDrop').classList.toggle('mini', !!rep.itens.length); $('repBox').classList.toggle('temrep', !!rep.itens.length);
+  $('repLista').innerHTML = !rep.itens.length ? '' : (()=>{
+    const MAX = 12, abertos = agruparRepasses(R.pend), antigos = agruparRepasses(R.antigos);
+    const vis = st.repTodos ? abertos : abertos.slice(0, MAX);
+    return (abertos.length ? `<div class="rgrid">${vis.map(g=>cartaoRepasse(g)).join('')}</div>` : '<div class="ook">'+ICON.check+'<span>Nenhum repasse em aberto.</span></div>')
+      + (abertos.length > MAX ? `<button type="button" class="btn sm rmais" onclick="st.repTodos=!st.repTodos; desenharRepasses()">${st.repTodos ? 'Mostrar menos' : `Ver todas as ${abertos.length} pessoas`}</button>` : '')
+      + (antigos.length ? `<details class="rantigos"><summary>${R.antigos.length} repasse(s) antigo(s) sem "OK" na planilha (mais de 60 dias) · provavelmente já pagos, confira<span>fora dos totais</span></summary><div class="rgrid">${antigos.map(g=>cartaoRepasse(g, true)).join('')}</div></details>` : '');
+  })();
   $('repInfo').textContent = rep.itens.length
     ? `Última importação: ${rep.arquivo ? rep.arquivo+' · ' : ''}${rep.em ? dataBR(rep.em) : ''} · ${rep.itens.length} repasses dos últimos 13 meses + os em aberto. Prazo contado em dias úteis (sem fins de semana e feriados nacionais, bancários e de São Paulo).`
     : 'O prazo de pagamento é contado em dias úteis a partir da solicitação (sem fins de semana e feriados nacionais, bancários e da cidade de São Paulo).';
+}
+// um bloquinho por pessoa: junta os repasses em aberto do mesmo fornecedor
+function agruparRepasses(lista){
+  const m = new Map();
+  for(const i of lista){ const k = norm(i.f || '—'); const g = m.get(k) || m.set(k, { nome:i.f || '—', itens:[] }).get(k); g.itens.push(i); }
+  return [...m.values()].map(g=>({ ...g, total:g.itens.reduce((t,i)=>t+i.v,0), prim:g.itens[0] }));   // os itens já vêm do que vence primeiro
+}
+const iniciaisPessoa = n => String(n).replace(/[^\p{L}\s]/gu,' ').trim().split(/\s+/).filter(Boolean).map((p,k,a)=>k===0||k===a.length-1?p[0]:'').join('').slice(0,2).toUpperCase() || '?';
+const prazoRep = i => i.atraso ? `${-i.dias} dia(s) útil(eis) de atraso` : i.dias===0 ? 'Vence hoje' : `Faltam ${i.dias} dia(s) útil(eis)`;
+const COPIAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
+function cartaoRepasse(g, antigo=false){
+  const i = g.prim, cls = antigo ? 'velho' : i.atraso ? 'atraso' : i.dias<=2 ? 'perto' : '';
+  const bancos = [...new Set(g.itens.map(x=>dadosBanc(x)).filter(Boolean))];
+  return `<div class="rcard ${cls}">
+    <div class="rch"><i class="sbav">${esc(iniciaisPessoa(g.nome))}</i><div class="rnome"><b title="${esc(g.nome)}">${esc(g.nome)}</b>${i.b ? `<small>${esc(i.b)}</small>` : ''}</div><strong>${brl(g.total)}</strong></div>
+    <div class="rst">${antigo ? 'Fora dos totais' : prazoRep(i)}${g.itens.length>1 ? ` <span>· ${g.itens.length} repasses</span>` : ''}</div>
+    ${bancos.map(b=>`<button type="button" class="rbanc" title="Copiar dados bancários"><span>${b}</span>${COPIAR}</button>`).join('') || '<div class="rsemb">Sem dados bancários na planilha</div>'}
+    <ul class="rits">${g.itens.map(x=>`<li><span>Solicitado ${dataRep(x.s)} · pagar até <b>${dataRep(x.vence)}</b></span>${g.itens.length>1 ? `<em>${brl2(x.v)}</em>` : ''}</li>`).join('')}</ul>
+  </div>`;
 }
 async function importarRepasses(file){
   if(!file || !st.emp) return;
@@ -811,9 +828,11 @@ async function importarRepasses(file){
 $('bRepImp').onclick = () => $('repFile').click();
 $('repDrop').onclick = () => $('repFile').click();
 $('repFile').onchange = e => importarRepasses(e.target.files[0]);
-['dragover','dragenter'].forEach(t=>$('repBox').addEventListener(t, e=>{ e.preventDefault(); $('repDrop').classList.add('over'); }));
-['dragleave','drop'].forEach(t=>$('repBox').addEventListener(t, e=>{ e.preventDefault(); $('repDrop').classList.remove('over'); }));
-$('repBox').addEventListener('drop', e=>importarRepasses(e.dataTransfer.files[0]));
+// arrastar a planilha sobre o bloco: mostra a área de soltar (escondida quando já há repasses importados)
+['dragover','dragenter'].forEach(t=>$('repBox').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); $('repDrop').classList.add('over'); $('repBox').classList.add('arrasta'); }));
+$('repBox').addEventListener('dragleave', e=>{ e.preventDefault(); if(!e.relatedTarget || !$('repBox').contains(e.relatedTarget)){ $('repDrop').classList.remove('over'); $('repBox').classList.remove('arrasta'); } });
+$('repBox').addEventListener('drop', e=>{ e.preventDefault(); e.stopPropagation(); $('repDrop').classList.remove('over'); $('repBox').classList.remove('arrasta'); $('drop').classList.remove('over');
+  if(e.dataTransfer && e.dataTransfer.files[0]) importarRepasses(e.dataTransfer.files[0]); });
 $('repPrazo').addEventListener('change', async () => {
   const prazo = Math.round(+$('repPrazo').value);
   if(!(prazo>=1 && prazo<=60)) return toast('Prazo entre 1 e 60 dias úteis.');
@@ -1033,5 +1052,5 @@ $('pastaFile').onchange = e => { const fs = [...e.target.files]; e.target.value=
 $('cPasta').addEventListener('drop', e=>subirNaPasta([...e.dataTransfer.files]));
 
 // repasses: clicar nos dados bancários copia (para colar no banco)
-document.addEventListener('click', e=>{ const td = e.target.closest('#repLista td.banc'); if(!td || td.textContent==='—') return;
-  navigator.clipboard.writeText(td.textContent).then(()=>toast('Dados bancários copiados'), ()=>{}); });
+document.addEventListener('click', e=>{ const b = e.target.closest('#repLista .rbanc'); if(!b) return;
+  navigator.clipboard.writeText(b.querySelector('span').textContent).then(()=>{ toast('Dados bancários copiados'); b.classList.add('ok'); setTimeout(()=>b.classList.remove('ok'), 1200); }, ()=>toast('Não consegui copiar')); });
