@@ -169,6 +169,7 @@ export async function jornadas(req, res) {
     const estado = e && {
       alm: (Array.isArray(e.alm) ? e.alm : []).slice(0, 20).map(p => Array.isArray(p) ? [num(p[0]), num(p[1])] : null).filter(p => p && p[0] && p[1]),
       almIni: num(e.almIni),
+      upd: num(e.upd),   // quando a pessoa mexeu por último (relógio do aparelho): o aparelho com a mudança mais nova vence
     };
     await sql`insert into jornadas (pessoa, dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos, estado)
               values (${eu.id}, ${b.dia}, ${entrada}, ${saida}, ${ms(b.almoco_ms)}, ${ms(b.trabalhado_ms)}, ${!!b.concluido}, ${sql.json(eventos)}, ${estado ? sql.json(estado) : null})
@@ -177,8 +178,10 @@ export async function jornadas(req, res) {
     return res.json({ ok: true });
   }
   if (req.method === 'DELETE') {
-    if (!eu.admin) throw new HttpError(403, 'Só administradores apagam dias do histórico.');
     if (!DIA_OK.test(req.query.dia || '')) throw new HttpError(400, 'Dia inválido.');
+    // a própria pessoa pode apagar o dia de hoje (botão Zerar, que vale em todos os aparelhos); os outros dias, só administradores
+    const perto = [-1, 0, 1].map(k => new Date(Date.now() - 3 * 3600e3 + k * 864e5).toISOString().slice(0, 10));
+    if (!eu.admin && !(pessoa === eu.id && perto.includes(req.query.dia))) throw new HttpError(403, 'Só administradores apagam dias do histórico.');
     await sql`delete from jornadas where pessoa = ${pessoa} and dia = ${req.query.dia}`;
     return res.json({ ok: true });
   }

@@ -171,7 +171,7 @@ const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-16-azul-branco';
+const VERSAO='2026-12-16-sincroniza';
 // ---- tema (mesma escolha do painel) ----
 const TEMAS=['auto','escuro','azul','claro'],TEMA_NOME={auto:'automático (segue o sistema)',escuro:'escuro',azul:'azul',claro:'claro'};
 function aplicarTema(){let e='auto';try{e=localStorage.getItem('tema')||'auto'}catch(x){}
@@ -189,7 +189,8 @@ setInterval(async()=>{try{const a=document.activeElement;if(a&&/INPUT|SELECT/.te
   const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}},5*60e3);
 const ADM=/^\/admin\/?$/.test(location.pathname); // /admin: administração (equipe e históricos), sem cronômetro
 if(ADM){document.title='Inova com Valor · Administração do cronômetro';$('lTit').textContent='Administração do cronômetro';$('lSub').textContent='Acesso restrito aos administradores.'}
-const save=()=>{localStorage.setItem(K,JSON.stringify(s));enviar()};
+const save=()=>{s.upd=Date.now();localStorage.setItem(K,JSON.stringify(s));enviar()};
+const guardar=()=>localStorage.setItem(K,JSON.stringify(s)); // grava só neste aparelho (sem mudar a hora da última alteração)
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // q: parâmetros extras, ex. '&acao=eu'. Erros com .msg vêm do servidor.
 async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||''),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});
@@ -220,16 +221,16 @@ async function entrar(){
   if(s.ini&&!s.dia)s.dia=hoje();
   if(s.dia&&s.dia!==hoje()){enviar();s=VAZIO();localStorage.setItem(K,JSON.stringify(s))}
   assin='';verPes='';
-  tick();carregar();if(s.ini)enviar(); // atualiza o painel ao vivo assim que a página abre
-  if(!rodando){rodando=1;setInterval(()=>{if(eu)tick()},1000);setInterval(()=>{if(eu&&s.ini&&!s.saida)enviar()},5*60e3)}
+  tick();carregar(); // traz o dia do servidor (pode ter sido iniciado em outro aparelho) e, se este estiver mais novo, envia
+  if(!rodando){rodando=1;setInterval(()=>{if(eu)tick()},1000);setInterval(()=>{if(eu&&s.ini&&!s.saida)enviar()},5*60e3);setInterval(()=>{if(eu&&document.visibilityState==='visible')carregar()},60e3)}
 }
 // fim de referência: a saída, se o expediente foi encerrado; senão, agora
 const REF=()=>s.saida||Date.now();
 function trab(now){return s.ini?Math.max(0,now-s.ini-lunch(now)):0}
 async function enviar(){if(!s.ini)return;const now=REF(),w=trab(now);
-  try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),saida:s.saida?new Date(s.saida).toISOString():null,almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log,estado:{alm:s.alm,almIni:s.almIni}});$('sync').textContent='Salvo no histórico às '+hm(Date.now());carregar()}
+  try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),saida:s.saida?new Date(s.saida).toISOString():null,almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log,estado:{alm:s.alm,almIni:s.almIni,upd:s.upd||Date.now()}});if(!s.sinc){s.sinc=1;guardar()}$('sync').textContent='Salvo no histórico às '+hm(Date.now());carregar()}
   catch(e){if(eu)$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
-async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+encodeURIComponent(verPes):'');
+async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+encodeURIComponent(verPes):'');if(!verPes&&!ADM)sincronizar(dias);
   if(!dias.length){$('hist').textContent='Nenhum dia registrado ainda.';return}
   const tot=dias.reduce((a,d)=>a+d.trabalhado_ms,0);
   $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+(d.saida?hm(d.saida):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td>'+(ADM?'<button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button>':'')+'</td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
@@ -436,7 +437,20 @@ $('ajL').onclick=e=>{
     reg((i<0?'Almoço adicionado: ':'Almoço ajustado: ')+hm(ins[0])+'–'+hm(ins[1]))}
   assin='';tick();
 };
-$('bZer').onclick=()=>{if(confirm('Zerar o cronômetro de hoje?')){s=VAZIO();save();tick()}};
+$('bZer').onclick=async()=>{if(!confirm('Zerar o cronômetro de hoje? Vale também nos outros aparelhos.'))return;const d=s.dia||hoje();s=VAZIO();s.upd=Date.now();guardar();tick();
+  try{await api('DELETE','&dia='+d)}catch(e){}carregar()};
+// ---- vários aparelhos (computador e celular): o servidor guarda o dia; o aparelho com a mudança mais nova vence ----
+function sincronizar(dias){
+  const d=dias.find(x=>x.dia===hoje()),e=d&&d.estado;
+  if(!d){ // nada no servidor hoje: se este aparelho já tinha enviado, o dia foi zerado em outro aparelho
+    if(s.ini&&s.sinc&&s.dia===hoje()){s=VAZIO();guardar();assin='';tick();$('sync').textContent='O dia foi zerado em outro aparelho.'}else if(s.ini)enviar();return}
+  const srvUpd=e&&e.upd||0;
+  if(!d.entrada||(s.ini&&(s.upd||0)>=srvUpd)){if(s.ini&&(s.upd||0)>srvUpd)enviar();return}
+  if(!e&&s.ini)return; // registro de versão antiga, sem os horários exatos: fica o deste aparelho
+  const novo={dia:d.dia,ini:+new Date(d.entrada),saida:d.saida?+new Date(d.saida):null,alm:(e&&e.alm)||[],almIni:(e&&e.almIni)||null,log:d.eventos||[],upd:srvUpd,sinc:1,desf:[]};
+  if(JSON.stringify([novo.ini,novo.saida,novo.alm,novo.almIni])===JSON.stringify([s.ini,s.saida||null,s.alm,s.almIni||null])){if(!s.sinc||s.upd!==srvUpd){s.sinc=1;s.upd=Math.max(s.upd||0,srvUpd);guardar()}return}
+  s=novo;s.fim=trab(REF())>=META?1:0;guardar();assin='';tick();$('sync').textContent='Atualizado com o outro aparelho às '+hm(Date.now())}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&eu&&!ADM)carregar()});
 entrar();
 </script>
 </body>
