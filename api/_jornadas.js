@@ -74,12 +74,15 @@ function validarSenha(senha) {
 }
 
 // quem está logado: { admin:true, id:'consultor' } ou { id, nome } da equipe, ou null
+// O login da equipe vem primeiro: num computador com o painel financeiro aberto, quem entra no cronômetro
+// é a pessoa da equipe, não o consultor.
 async function quem(req, sql) {
-  if (ehAdmin(req)) return { admin: true, id: CONSULTOR, nome: 'Consultor' };
   const id = idSessaoEquipe(req);
-  if (!id) return null;
-  const [p] = await sql`select id, nome, senha_hash, admin from equipe where id = ${id}`;
-  return p && confereSessaoEquipe(req, p.senha_hash) ? { id: p.id, nome: p.nome, ...(p.admin ? { admin: true } : {}) } : null;
+  if (id) {
+    const [p] = await sql`select id, nome, senha_hash, admin from equipe where id = ${id}`;
+    if (p && confereSessaoEquipe(req, p.senha_hash)) return { id: p.id, nome: p.nome, ...(p.admin ? { admin: true } : {}) };
+  }
+  return ehAdmin(req) ? { admin: true, id: CONSULTOR, nome: 'Consultor' } : null;
 }
 
 export async function jornadas(req, res) {

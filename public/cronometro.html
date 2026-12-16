@@ -156,7 +156,7 @@ const META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-15-entrada-saida';
+const VERSAO='2026-12-16-login-por-aba';
 setInterval(async()=>{try{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;
   const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}},5*60e3);
 const ADM=/^\/admin\/?$/.test(location.pathname); // /admin: administração (equipe e históricos), sem cronômetro
@@ -170,13 +170,16 @@ async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||''),{
   if(!r.ok)throw {msg:j.erro||'Erro. Tente de novo.'};return j}
 function mostrarLogin(){eu=null;['card','histBox','eq','usr','vivo','rel'].forEach(i=>$(i).hidden=true);$('login').hidden=false}
 $('login').onsubmit=async e=>{e.preventDefault();$('lErr').textContent='';$('lBtn').disabled=true;
-  try{await api('POST','&acao=login',{usuario:$('lUsu').value.trim(),senha:$('lSen').value});$('lSen').value='';await entrar()}
+  try{const r=await api('POST','&acao=login',{usuario:$('lUsu').value.trim(),senha:$('lSen').value});$('lSen').value='';sessionStorage.setItem(ABA,r.id);await entrar()}
   catch(x){$('lErr').textContent=x.msg||'Erro.'}$('lBtn').disabled=false};
-$('bSair').onclick=async()=>{if(eu&&eu.id==='consultor'){location.href='/#';return}try{await api('POST','&acao=sair')}catch(e){}location.reload()};
-let rodando=0;
+$('bSair').onclick=async()=>{sessionStorage.removeItem(ABA);if(eu&&eu.id==='consultor'){location.href='/#';return}try{await api('POST','&acao=sair')}catch(e){}location.reload()};
+let rodando=0;const ABA='cronometro-login-aba';
 async function entrar(){
   try{eu=(await api('GET','&acao=eu')).eu}catch(e){eu=null}
   if(!eu){mostrarLogin();return}
+  // computador compartilhado: no cronômetro, cada aba nova pede login (recarregar a mesma aba não pede).
+  // O login do painel financeiro (consultor) não vale aqui.
+  if(!ADM&&(eu.id==='consultor'||sessionStorage.getItem(ABA)!==eu.id)){mostrarLogin();return}
   if(ADM&&!eu.admin){mostrarLogin();$('lErr').textContent='Esse login não tem acesso à administração.';eu=null;return}
   $('login').hidden=true;$('usr').hidden=false;$('histBox').hidden=ADM;$('card').hidden=ADM;
   $('usrNome').textContent='Olá, '+eu.nome;$('bSair').hidden=eu.id==='consultor';
