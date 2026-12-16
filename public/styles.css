@@ -780,37 +780,54 @@ body.tv #tvbar{background:rgba(30,30,32,.7);-webkit-backdrop-filter:saturate(180
 /* =====================================================================
    BARRA LATERAL (estilo macOS) e visão geral
    ===================================================================== */
-:root{ --sbw:264px; --toph:53px; }
+:root{ --sbw:360px; --toph:53px; --sbease:cubic-bezier(.22,1,.36,1); }
 .sidebtn{display:none;border:0;background:transparent;color:var(--muted);width:34px;height:34px;border-radius:9px;cursor:pointer;place-items:center;flex:none;margin-right:2px;transition:background .15s,color .15s}
 .sidebtn:hover{background:var(--fill);color:var(--ink)}
 .side,.sideveu{display:none}
 body.has-side .sidebtn{display:grid}
 body.has-side .topin{max-width:none}
 body.has-side .side{display:flex}
-.side{position:fixed;left:0;top:var(--toph);bottom:0;width:var(--sbw);z-index:15;flex-direction:column;
-  background:rgba(246,246,248,.82);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
-  border-right:.5px solid rgba(0,0,0,.12);transition:transform .32s var(--ease)}
-/*escuro*/:where(:root[data-theme="dark"]) .side{background:rgba(38,36,44,0.82);border-right:.5px solid rgba(255,255,255,0.18)}
-body.has-side main{max-width:none;margin:0 0 0 var(--sbw);padding:26px 34px 70px;transition:margin .32s var(--ease)}
+.side{position:fixed;left:0;top:var(--toph);bottom:0;width:min(var(--sbw),88vw);z-index:30;flex-direction:column;
+  background:rgba(246,246,248,.95);-webkit-backdrop-filter:saturate(180%) blur(28px);backdrop-filter:saturate(180%) blur(28px);
+  border-right:.5px solid rgba(0,0,0,.12);border-radius:0 24px 24px 0;overflow:hidden;
+  transform:translateX(calc(-100% - 30px)) scale(.97);transform-origin:left center;opacity:.6;visibility:hidden;
+  transition:transform .62s var(--sbease),opacity .4s ease,box-shadow .62s var(--sbease),visibility 0s linear .62s}
+/*escuro*/:where(:root[data-theme="dark"]) .side{background:rgba(38,36,44,0.95);border-right:.5px solid rgba(255,255,255,0.18)}
+body.has-side.side-open .side{transform:none;opacity:1;visibility:visible;box-shadow:28px 0 80px -12px rgba(0,0,0,.3);
+  transition:transform .62s var(--sbease),opacity .3s ease,box-shadow .62s var(--sbease),visibility 0s}
+/*escuro*/:where(:root[data-theme="dark"]) body.has-side.side-open .side{box-shadow:28px 0 80px -12px rgba(0,0,0,0.65)}
+body.has-side .sideveu{display:block;position:fixed;inset:var(--toph) 0 0 0;z-index:29;background:rgba(12,10,24,.26);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .45s ease}
+body.has-side.side-open .sideveu{opacity:1;pointer-events:auto}
+body.has-side main{max-width:none;margin:0;padding:26px 34px 70px}
 body.has-side main > *{max-width:1240px;margin-left:auto;margin-right:auto}
-body.has-side.side-off .side{transform:translateX(-100%)}
-body.has-side.side-off main{margin-left:0}
+/* itens entram em cascata quando a barra abre */
+@keyframes sbEntra{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+body.side-open .side :is(.sbsetor,.sbbusca,.sbcli,.sbh,.sbi){animation:sbEntra .55s var(--sbease) both;animation-delay:calc(var(--i,0) * 26ms + 110ms)}
+.sidebtn svg{transition:transform .5s var(--sbease)}
+body.side-open .sidebtn{background:var(--fill);color:var(--ink)}
+body.side-open .sidebtn svg{transform:scaleX(-1)}
+@media (prefers-reduced-motion:reduce){
+  .side,body.has-side.side-open .side,.sideveu{transition:none}
+  body.side-open .side :is(.sbsetor,.sbbusca,.sbcli,.sbh,.sbi){animation:none}
+}
 
-.sbbusca{display:flex;align-items:center;gap:6px;margin:14px 12px 6px;padding:0 10px;height:32px;border-radius:9px;background:var(--fill);color:var(--muted)}
+.sbbusca{display:flex;align-items:center;gap:8px;margin:16px 16px 8px;padding:0 12px;height:40px;border-radius:12px;background:var(--fill);color:var(--muted)}
 .sbbusca span{display:grid}
 .sbbusca svg{width:15px;height:15px}
-.sbbusca input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:13px;color:var(--ink);outline:none}
+.sbbusca input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14.5px;color:var(--ink);outline:none}
 .sbbusca:focus-within{box-shadow:0 0 0 3px var(--ring);background:#fff}
 /*escuro*/:where(:root[data-theme="dark"]) .sbbusca:focus-within{background:#1c1c1c}
-.sbnav{flex:1;overflow-y:auto;padding:6px 10px 12px;display:flex;flex-direction:column;gap:1px}
-.sbh{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;color:#8e8e93;padding:14px 10px 5px;letter-spacing:.1px}
+.sbnav{flex:1;overflow-y:auto;padding:8px 14px 16px;display:flex;flex-direction:column;gap:2px}
+.sbh{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:#8e8e93;padding:16px 12px 6px;letter-spacing:.1px}
 /*escuro*/:where(:root[data-theme="dark"]) .sbh{color:#a1a1a5}
 .sbh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbh button{border:0;background:transparent;color:var(--muted);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;cursor:pointer}
 .sbh button:hover{background:var(--fill);color:var(--tint)}
 .sbh button svg{width:15px;height:15px}
-.sbi{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;border-radius:8px;font:inherit;font-size:13.5px;color:var(--ink);
-  background:transparent;border:0;cursor:pointer;text-align:left;transition:background .12s;min-width:0}
+.sbi{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:11px;font:inherit;font-size:15px;color:var(--ink);
+  background:transparent;border:0;cursor:pointer;text-align:left;transition:background .15s,transform .2s var(--sbease,ease);min-width:0}
+.sbi:hover{transform:translateX(3px)}
 .sbi > svg{color:var(--tint);flex:none}
 .sbi > span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbi:hover{background:rgba(0,0,0,.05)}
@@ -822,14 +839,14 @@ body.has-side.side-off main{margin-left:0}
 .sbi em.alerta{color:#c93400;font-weight:600}
 /*escuro*/:where(:root[data-theme="dark"]) .sbi em.alerta{color:#fc9c7a}
 .sbi[hidden]{display:none}
-.sbav{font-style:normal;width:22px;height:22px;border-radius:6px;background:var(--c,var(--tint));color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;flex:none;letter-spacing:0}
+.sbav{font-style:normal;width:28px;height:28px;border-radius:8px;background:var(--c,var(--tint));color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;flex:none;letter-spacing:0}
 .sbav.big{width:38px;height:38px;border-radius:10px;font-size:14px}
 .sbvazio{font-size:12px;color:#8e8e93;padding:6px 10px 4px;line-height:1.4}
 /*escuro*/:where(:root[data-theme="dark"]) .sbvazio{color:#a1a1a5}
-.sbfoot{padding:8px 10px 12px;border-top:.5px solid rgba(0,0,0,.1)}
+.sbfoot{padding:10px 14px 16px;border-top:.5px solid rgba(0,0,0,.1)}
 /*escuro*/:where(:root[data-theme="dark"]) .sbfoot{border-top:.5px solid rgba(255,255,255,0.15)}
 .sbfoot .sbi > svg{color:var(--muted)}
-.sbcli{display:flex;gap:11px;align-items:center;margin:16px 12px 4px;padding:12px;border-radius:14px;background:rgba(255,255,255,.75);box-shadow:var(--sh-1)}
+.sbcli{display:flex;gap:12px;align-items:center;margin:18px 16px 6px;padding:12px;border-radius:14px;background:rgba(255,255,255,.75);box-shadow:var(--sh-1)}
 /*escuro*/:where(:root[data-theme="dark"]) .sbcli{background:rgba(38,36,44,0.75)}
 .sbcli > div{min-width:0}
 .sbcli b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -874,17 +891,11 @@ body.has-side.side-off main{margin-left:0}
 #adminrow,#contasBox,#contratosBox{scroll-margin-top:calc(var(--toph) + 16px)}
 
 /* com a barra lateral, o painel fica mais estreito: 6 indicadores viram 3 por linha */
-@media (max-width:1560px){ body.has-side:not(.side-off):not(.tv) .g6{grid-template-columns:repeat(3,1fr)} }
 @media (max-width:1200px){ .okpis{grid-template-columns:repeat(2,1fr)} .olist{grid-template-columns:1fr} }
 
 /* celular/tablet: a barra abre por cima do conteúdo */
 @media (max-width:900px){
   body.has-side main{margin-left:0;padding:18px 14px 60px}
-  body.has-side .side{transform:translateX(-100%);box-shadow:none;width:min(300px,86vw);background:rgba(246,246,248,.96)}
-/*escuro*/:where(:root[data-theme="dark"]) body.has-side .side{background:rgba(38,36,44,0.96)}
-  body.has-side.side-open .side{transform:none;box-shadow:0 20px 60px rgba(0,0,0,.25)}
-/*escuro*/:where(:root[data-theme="dark"]) body.has-side.side-open .side{box-shadow:0 20px 60px rgba(0,0,0,0.5)}
-  body.has-side.side-open .sideveu{display:block;position:fixed;inset:var(--toph) 0 0 0;background:rgba(0,0,0,.25);z-index:14}
   body.has-side:not(.tv) .g6{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-width:600px){ .okpis{grid-template-columns:1fr 1fr;gap:10px} .ov{font-size:21px} .okpi{padding:14px} }
@@ -892,7 +903,6 @@ body.has-side.side-off main{margin-left:0}
 body.tv .side,body.tv .sideveu{display:none!important}
 body.tv main{margin-left:0!important}
 @media print{ .side,.sideveu,.sidebtn{display:none!important} body.has-side main{margin:0!important;padding:0!important} }
-@media (min-width:901px){ body.has-side:not(.side-off) #bSair{display:none!important} }
 .page{scroll-margin-top:136px}
 @media (max-width:600px){ .page{scroll-margin-top:calc(var(--toph) + 12px)} }
 
@@ -1196,7 +1206,7 @@ body.tv #report .page.tv-cur{background:linear-gradient(rgba(251,250,255,.96),rg
 }
 @media print{ .page,.kpi,.card,.eqc{background:#fff!important;border-color:#ddd!important} }
 /* celular/tablet: 2 indicadores por linha (a regra da barra lateral não vale aqui) */
-@media (max-width:900px){ body.has-side:not(.side-off):not(.tv) .g6, body.has-side.side-off:not(.tv) .g6{grid-template-columns:repeat(2,1fr)} }
+@media (max-width:900px){ body.has-side:not(.tv) .g6{grid-template-columns:repeat(2,1fr)} }
 @media (max-width:600px){ .g6 .kpi .v,.g6 .kpi.big .v,.kpi.big .v{font-size:16px;letter-spacing:-.03em} .kpi{padding:12px 12px 11px} }
 
 /* ---------- desempenho do Liquid Glass ----------
@@ -1497,6 +1507,8 @@ table.xlmini{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-n
 /* troca de setor na barra lateral */
 .sbsetor{display:flex;margin:0 0 10px}
 .sbsetor button{flex:1;border:0;cursor:pointer;font:inherit;font-size:13px;padding:6px 8px}
+.side .sbsetor{margin:16px 16px 2px}
+.side .sbsetor button{font-size:14px;padding:8px 10px}
 .sbi em.alerta{color:#c93400;font-weight:600}
 /*escuro*/:where(:root[data-theme="dark"]) .sbi em.alerta{color:#fc9c7a}
 
@@ -1990,6 +2002,11 @@ small.sub2.banc{display:block;font-size:10.5px;color:var(--muted)}
 .ev2.evpg{opacity:.75}
 :root[data-theme="dark"] .evst.pg{color:#7ee09a}:root[data-theme="dark"] .evst.inc{color:#aab8ee}
 
+/* barra lateral em gaveta: mais sólida, porque agora abre por cima do conteúdo */
+body.has-side .side{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(250,248,253,.84));
+  -webkit-backdrop-filter:saturate(180%) blur(26px);backdrop-filter:saturate(180%) blur(26px)}
+:root[data-theme="dark"] body.has-side .side{background:linear-gradient(180deg,rgba(34,32,42,.93),rgba(25,24,31,.9))}
+
 /* ===== tema azul (gerado por scripts/tema-azul.mjs: não edite à mão) ===== */
 :where(:root[data-theme="dark"][data-azul]) .top{background:#131f35;border-bottom:1px solid #334b75}
 :where(:root[data-theme="dark"][data-azul]) .status{background:#131f35}
@@ -2093,7 +2110,7 @@ small.sub2.banc{display:block;font-size:10.5px;color:var(--muted)}
 :where(:root[data-theme="dark"][data-azul]) .cd.pass{background:#16243d}
 :where(:root[data-theme="dark"][data-azul]) .cd.hoje{background:#131f35}
 :where(:root[data-theme="dark"][data-azul]) body.tv{background:radial-gradient(ellipse at 30% 0%,#2f466e 0%,#2e456d 75%)}
-:where(:root[data-theme="dark"][data-azul]) .side{background:rgba(27,43,71,0.82)}
+:where(:root[data-theme="dark"][data-azul]) .side{background:rgba(27,43,71,0.95)}
 :where(:root[data-theme="dark"][data-azul]) .sbbusca:focus-within{background:#131f35}
 :where(:root[data-theme="dark"][data-azul]) .sbh{color:#8b9ebb}
 :where(:root[data-theme="dark"][data-azul]) .sbvazio{color:#8b9ebb}
@@ -2103,7 +2120,6 @@ small.sub2.banc{display:block;font-size:10.5px;color:var(--muted)}
 :where(:root[data-theme="dark"][data-azul]) .opend{background:#131f35}
 :where(:root[data-theme="dark"][data-azul]) .oitem:hover{background:#182741}
 :where(:root[data-theme="dark"][data-azul]) .obem{background:#131f35}
-@media (max-width:900px){:where(:root[data-theme="dark"][data-azul]) body.has-side .side{background:rgba(27,43,71,0.96)}}
 :where(:root[data-theme="dark"][data-azul]) .repprazo input{border:1px solid #37507c}
 :where(:root[data-theme="dark"][data-azul]) .ctab.rept tr.pass td{color:#8ba3c3}
 :where(:root[data-theme="dark"][data-azul]) .cd.clic:hover{background:#182741}
@@ -2227,11 +2243,45 @@ html[data-theme="dark"][data-azul]{background:#1c2d4a}
 :where(:root[data-theme="dark"][data-azul]) .fvhi{background:rgba(27,43,71,0.2)}
 :where(:root[data-theme="dark"][data-azul]) .fvht .btn{background:rgba(27,43,71,0.95);color:#d9e1eb}
 .fvht .btn,:root[data-theme="dark"][data-azul] .fvht .btn{color:#142138!important}
+:root[data-theme="dark"][data-azul] body.has-side .side{background:linear-gradient(180deg,rgba(25,40,67,.93),rgba(19,31,52,.9))}
 :root[data-theme="dark"][data-azul] body::before{background:
     radial-gradient(42% 46% at 6% 2%, rgba(86,107,175,.38), transparent 70%),
     radial-gradient(40% 44% at 96% 6%, rgba(60,130,220,.30), transparent 70%),
-    radial-gradient(44% 50% at 72% 96%, rgba(144,40,132,.16), transparent 72%),
+    radial-gradient(44% 50% at 72% 96%, rgba(255,255,255,.07), transparent 72%),
     radial-gradient(36% 42% at 14% 90%, rgba(15,124,134,.16), transparent 72%),
     linear-gradient(180deg,#0f2142 0%,#0b1a35 100%)}
 html[data-theme="dark"][data-azul]{background:#0d1d3a}
+/* no azul a cor de destaque (rosa) vira branco */
+:root[data-theme="dark"][data-azul]{--roxo:#fff;--roxo-esc:#e3eaf7;--roxo-cl:rgba(255,255,255,.12);--tint:#fff;
+  --tint-cl:rgba(255,255,255,.12);--ring:rgba(255,255,255,.32);--navy:#fff;--azul:#8fb0ff}
+:root[data-theme="dark"][data-azul] [style*="902884"]{--c:#fff!important}
+:root[data-theme="dark"][data-azul] .btn.primary,
+:root[data-theme="dark"][data-azul] .btn.pulsa{background:#fff;color:#0f2142;border-color:#fff;
+  box-shadow:inset 0 -1px 0 rgba(15,33,66,.12),0 6px 18px -6px rgba(0,0,0,.5)}
+:root[data-theme="dark"][data-azul] .btn.primary:hover{background:#eef3fb;filter:none}
+:root[data-theme="dark"][data-azul] .btn.primary svg{color:#0f2142}
+:root[data-theme="dark"][data-azul] .seg button.on{background:#fff;color:#0f2142;box-shadow:0 4px 12px -4px rgba(0,0,0,.5)}
+:root[data-theme="dark"][data-azul] .cd.hoje .dn,
+:root[data-theme="dark"][data-azul] .fisabas button.on,
+:root[data-theme="dark"][data-azul] .cmeses button.on,
+:root[data-theme="dark"][data-azul] .fistab th.filt .fisseta{color:#0f2142}
+:root[data-theme="dark"][data-azul] .sbav,
+:root[data-theme="dark"][data-azul] .av{color:#0f2142}
+:root[data-theme="dark"][data-azul] .av svg{color:#0f2142}
+:root[data-theme="dark"][data-azul] .sbav[style]:not([style*="902884"]),
+:root[data-theme="dark"][data-azul] .av[style]:not([style*="902884"]){color:#fff}
+:root[data-theme="dark"][data-azul] .av[style]:not([style*="902884"]) svg{color:#fff}
+:root[data-theme="dark"][data-azul] .top::after,
+:root[data-theme="dark"][data-azul] .login::before,
+:root[data-theme="dark"][data-azul] #tvprog{background:linear-gradient(90deg,#8fb0ff,#fff)}
+:root[data-theme="dark"][data-azul] header.ph{border-image:linear-gradient(90deg,#8fb0ff,#fff) 1}
+:root[data-theme="dark"][data-azul] .fistab td.rng{background:rgba(255,255,255,.12)!important}
+@keyframes pulsaAz{0%,100%{box-shadow:0 6px 18px -6px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.18),0 6px 18px -6px rgba(0,0,0,.5)}}
+:root[data-theme="dark"][data-azul] .btn.pulsa{animation-name:pulsaAz}
+:root[data-theme="dark"][data-azul] .brandmini .wm,
+:root[data-theme="dark"][data-azul] .brandmini .ic,
+:root[data-theme="dark"][data-azul] .loginlogo,
+:root[data-theme="dark"][data-azul] .setorhead img,
+:root[data-theme="dark"][data-azul] .ph .rico{filter:brightness(0) invert(1)}
+:root[data-theme="dark"][data-azul] .brandmini small{color:#fff}
 /* ===== fim do tema azul ===== */

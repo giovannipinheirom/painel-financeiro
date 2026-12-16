@@ -16,6 +16,12 @@
 :root[data-theme="dark"][data-azul]{--bg:#0f2142;--card:#172b50;--tx:#eef3fb;--mu:#9fb3d1;--lk:#a9c1ff}
 :root[data-azul]{background:#0b1a35}
 :root[data-azul] body{background:linear-gradient(180deg,#10254a 0%,#0b1a35 100%) fixed;background-color:#0b1a35}
+/* no azul o destaque (rosa) vira branco */
+:root[data-azul]{--m:#fff;--a:#8fb0ff}
+:root[data-azul] button:not(.alt):not(.fim):not(.ghost):not(.tembtn),:root[data-azul] .ponto{color:#0f2142}
+:root[data-azul] button.alt{background:#3d5fa8;color:#fff}
+:root[data-azul] button.fim{background:#24467e;color:#fff}
+:root[data-azul] .err,:root[data-azul] .aj .msg,:root[data-azul] .hist .no,:root[data-azul] .neg,:root[data-azul] .tiles b .neg{color:#ff9d9d}
 .tembtn{width:36px;height:36px;padding:7px;border-radius:12px;background:transparent;border:1px solid rgba(127,127,160,.3);color:var(--mu);display:inline-flex;align-items:center;justify-content:center}
 .tembtn svg{width:20px;height:20px}
 header .dir{display:flex;align-items:center;gap:12px}
@@ -165,7 +171,7 @@ const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-16-tema-azul';
+const VERSAO='2026-12-16-azul-branco';
 // ---- tema (mesma escolha do painel) ----
 const TEMAS=['auto','escuro','azul','claro'],TEMA_NOME={auto:'automático (segue o sistema)',escuro:'escuro',azul:'azul',claro:'claro'};
 function aplicarTema(){let e='auto';try{e=localStorage.getItem('tema')||'auto'}catch(x){}

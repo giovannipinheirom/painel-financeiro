@@ -81,10 +81,43 @@ const extra = `
 :root[data-theme="dark"][data-azul] body::before{background:
     radial-gradient(42% 46% at 6% 2%, rgba(86,107,175,.38), transparent 70%),
     radial-gradient(40% 44% at 96% 6%, rgba(60,130,220,.30), transparent 70%),
-    radial-gradient(44% 50% at 72% 96%, rgba(144,40,132,.16), transparent 72%),
+    radial-gradient(44% 50% at 72% 96%, rgba(255,255,255,.07), transparent 72%),
     radial-gradient(36% 42% at 14% 90%, rgba(15,124,134,.16), transparent 72%),
     linear-gradient(180deg,#0f2142 0%,#0b1a35 100%)}
-html[data-theme="dark"][data-azul]{background:#0d1d3a}`;
+html[data-theme="dark"][data-azul]{background:#0d1d3a}
+/* no azul a cor de destaque (rosa) vira branco */
+:root[data-theme="dark"][data-azul]{--roxo:#fff;--roxo-esc:#e3eaf7;--roxo-cl:rgba(255,255,255,.12);--tint:#fff;
+  --tint-cl:rgba(255,255,255,.12);--ring:rgba(255,255,255,.32);--navy:#fff;--azul:#8fb0ff}
+:root[data-theme="dark"][data-azul] [style*="902884"]{--c:#fff!important}
+:root[data-theme="dark"][data-azul] .btn.primary,
+:root[data-theme="dark"][data-azul] .btn.pulsa{background:#fff;color:#0f2142;border-color:#fff;
+  box-shadow:inset 0 -1px 0 rgba(15,33,66,.12),0 6px 18px -6px rgba(0,0,0,.5)}
+:root[data-theme="dark"][data-azul] .btn.primary:hover{background:#eef3fb;filter:none}
+:root[data-theme="dark"][data-azul] .btn.primary svg{color:#0f2142}
+:root[data-theme="dark"][data-azul] .seg button.on{background:#fff;color:#0f2142;box-shadow:0 4px 12px -4px rgba(0,0,0,.5)}
+:root[data-theme="dark"][data-azul] .cd.hoje .dn,
+:root[data-theme="dark"][data-azul] .fisabas button.on,
+:root[data-theme="dark"][data-azul] .cmeses button.on,
+:root[data-theme="dark"][data-azul] .fistab th.filt .fisseta{color:#0f2142}
+:root[data-theme="dark"][data-azul] .sbav,
+:root[data-theme="dark"][data-azul] .av{color:#0f2142}
+:root[data-theme="dark"][data-azul] .av svg{color:#0f2142}
+:root[data-theme="dark"][data-azul] .sbav[style]:not([style*="902884"]),
+:root[data-theme="dark"][data-azul] .av[style]:not([style*="902884"]){color:#fff}
+:root[data-theme="dark"][data-azul] .av[style]:not([style*="902884"]) svg{color:#fff}
+:root[data-theme="dark"][data-azul] .top::after,
+:root[data-theme="dark"][data-azul] .login::before,
+:root[data-theme="dark"][data-azul] #tvprog{background:linear-gradient(90deg,#8fb0ff,#fff)}
+:root[data-theme="dark"][data-azul] header.ph{border-image:linear-gradient(90deg,#8fb0ff,#fff) 1}
+:root[data-theme="dark"][data-azul] .fistab td.rng{background:rgba(255,255,255,.12)!important}
+@keyframes pulsaAz{0%,100%{box-shadow:0 6px 18px -6px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.18),0 6px 18px -6px rgba(0,0,0,.5)}}
+:root[data-theme="dark"][data-azul] .btn.pulsa{animation-name:pulsaAz}
+:root[data-theme="dark"][data-azul] .brandmini .wm,
+:root[data-theme="dark"][data-azul] .brandmini .ic,
+:root[data-theme="dark"][data-azul] .loginlogo,
+:root[data-theme="dark"][data-azul] .setorhead img,
+:root[data-theme="dark"][data-azul] .ph .rico{filter:brightness(0) invert(1)}
+:root[data-theme="dark"][data-azul] .brandmini small{color:#fff}`;
 
 fs.writeFileSync(ARQ, css + '\n' + INI + '\n' + saida.join('\n') + extra + '\n' + FIM + '\n');
 console.log(`tema azul: ${saida.length} regras geradas`);

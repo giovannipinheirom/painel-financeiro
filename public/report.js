@@ -250,12 +250,13 @@ const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const TEMA = {
   escolha(){ try{ return localStorage.getItem('tema') || 'auto'; }catch(e){ return 'auto'; } },
   escuro(){ return document.documentElement.dataset.theme === 'dark'; },
+  azul(){ return !!document.documentElement.dataset.azul; },
   aplicar(avisar=true){
     const e = this.escolha(), az = e==='azul', d = az || e==='escuro' || (e==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    const antes = this.escuro(); document.documentElement.dataset.theme = d ? 'dark' : 'light';
+    const antes = this.escuro(), antesAz = this.azul(); document.documentElement.dataset.theme = d ? 'dark' : 'light';
     if(az) document.documentElement.dataset.azul = '1'; else delete document.documentElement.dataset.azul;
     const mt = document.querySelector('meta[name="theme-color"]'); if(mt) mt.content = az ? '#0f2142' : d ? '#141219' : '#902884';
-    this.botao(); if(avisar && antes !== d) window.dispatchEvent(new Event('temamudou'));
+    this.botao(); if(avisar && (antes !== d || antesAz !== az)) window.dispatchEvent(new Event('temamudou'));
   },
   trocar(){ const ord = ['auto','escuro','azul','claro'], e = ord[(ord.indexOf(this.escolha())+1) % ord.length];
     try{ localStorage.setItem('tema', e); }catch(x){} this.aplicar();
@@ -283,7 +284,9 @@ if(typeof window!=='undefined'){
   try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{ if(TEMA.escolha()==='auto') TEMA.aplicar(); }); }catch(e){}
 }
 const C = {bb:'#E3BE00',sic:'#3E8E41',sicL:'#8CC08E',stone:'#21B573',cora:'#D85FB8',fat:'#566BAF',rec:'#902884',sai:'#E07A2E',pos:'#2E9E5B',neg:'#D64545',gold:'#E0A100',roxo:'#902884',azul:'#566BAF',aberto:'#E0A100',vencido:'#C0392B',recebido:'#566BAF'};
-Object.defineProperty(C, 'navy', { get(){ return TEMA.escuro() ? '#C9B8EA' : '#3A2459'; } });
+Object.defineProperty(C, 'navy', { get(){ return TEMA.azul() ? '#FFFFFF' : TEMA.escuro() ? '#C9B8EA' : '#3A2459'; } });
+// no tema azul o destaque rosa vira branco
+['rec','roxo'].forEach(k => Object.defineProperty(C, k, { get(){ return TEMA.azul() ? '#FFFFFF' : '#902884'; } }));
 const BANK_COLORS = {bb:C.bb, stone:C.stone, sicredi:C.sic, cora:C.cora};
 const bankColor = name => BANK_COLORS[norm(name).split(' ')[0]] || '#7C8796';
 const FIN_COLORS = ['#902884','#B5487A','#D9661F','#E0A100','#3D7FD1','#2E9E5B','#7C8796','#A04A1A'];
@@ -307,7 +310,7 @@ function limparGraficos(){ charts.forEach(c=>c.destroy()); charts=[]; GRAF_PEND.
 // PDF/impressão: cria os que faltam e desenha tudo em alta resolução; depois volta ao normal
 if(typeof window!=='undefined'){
   window.addEventListener('beforeprint', ()=>{
-    if(TEMA.escuro()){ TEMA.imprimindo = true; document.documentElement.dataset.theme = 'light'; window.dispatchEvent(new Event('temamudou')); }
+    if(TEMA.escuro()){ TEMA.imprimindo = true; document.documentElement.dataset.theme = 'light'; delete document.documentElement.dataset.azul; window.dispatchEvent(new Event('temamudou')); }
     document.body.classList.add('imprimindo'); void document.body.offsetHeight;
     if(typeof Chart==='undefined') return; criarTodosGraficos();
     Object.values(Chart.instances).forEach(c=>{ c.options.devicePixelRatio=2; c.resize(); }); });
@@ -912,19 +915,28 @@ function vigiarPaginas(nav){
   IDX_NAV = nav;
   new MutationObserver(()=>{ clearTimeout(idxT); idxT=setTimeout(()=>montarIndice(), 60); }).observe(REPORT_EL, { childList:true });
 }
-// abrir/fechar: no computador esconde a barra; no celular abre por cima
-const LS_SIDE = 'painel.lateral';
-function alternarLateral(){
-  if(matchMedia('(max-width: 900px)').matches){ document.body.classList.toggle('side-open'); return; }
-  const off = document.body.classList.toggle('side-off');
-  try{ localStorage.setItem(LS_SIDE, off ? '0' : '1'); }catch(e){}
+// barra lateral: fica escondida e abre por cima do conteúdo (gaveta), em qualquer tela
+function abrirLateral(){
+  const side = $('side'); if(!side) return;
+  let i = 0;  // os itens visíveis entram um depois do outro
+  side.querySelectorAll('.sbsetor,.sbbusca,.sbcli,.sbh,.sbi').forEach(el=>{
+    if(el.offsetParent !== null) el.style.setProperty('--i', Math.min(i++, 16));
+  });
+  document.body.classList.add('side-open');
+  const b = $('bSide'); if(b) b.setAttribute('aria-expanded', 'true');
 }
-function fecharLateralMobile(){ document.body.classList.remove('side-open'); }
+function fecharLateralMobile(){
+  document.body.classList.remove('side-open');
+  const b = $('bSide'); if(b) b.setAttribute('aria-expanded', 'false');
+}
+function alternarLateral(){ document.body.classList.contains('side-open') ? fecharLateralMobile() : abrirLateral(); }
 function prepararLateral(){
-  try{ if(localStorage.getItem(LS_SIDE)==='0') document.body.classList.add('side-off'); }catch(e){}
+  try{ localStorage.removeItem('painel.lateral'); }catch(e){}
   document.querySelectorAll('[data-ic]').forEach(el=>{ const i=ICON[el.dataset.ic]; if(i) el.insertAdjacentHTML('afterbegin', i); });
-  const b = $('bSide'); if(b) b.onclick = alternarLateral;
+  const b = $('bSide'); if(b){ b.onclick = alternarLateral; b.setAttribute('aria-expanded', 'false'); }
   const v = $('sideVeu'); if(v) v.onclick = fecharLateralMobile;
+  const sd = $('side'); if(sd) sd.addEventListener('click', e=>{ if(e.target.closest('a.sbi')) fecharLateralMobile(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('side-open')) fecharLateralMobile(); });
 }
 
 /* =====================================================================
