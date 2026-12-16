@@ -68,7 +68,7 @@ function iniciar(){
   rotear();
 }
 function rotear(){
-  const h=location.hash.slice(1); fecharLateralMobile();
+  const h=location.hash.slice(1); fecharLateralMobile(); fecharConferencia();
   if(/^e-[a-z0-9]+$/.test(h)) return abrirEmpresa(h.slice(2));
   fecharEmpresa();
   if(h==='fiscal' || h.startsWith('fiscal/')){ show('fiscal'); return abrirFiscal(h.slice(7)); }
@@ -339,7 +339,7 @@ function lerData(t){
   return '';
 }
 async function carregarContas(){
-  st.contas = [];
+  st.contas = []; fecharNovaConta();
   if(!st.emp || !st.emp.contas){ desenharContas(); return; }
   try{ st.contas = await api('contas?todas=1&empresa='+st.emp.id); }catch(e){ falha(e); }
   st.cMes = mesAtual(); desenharContas();
@@ -365,50 +365,94 @@ function conferirMes(ant, atu){
 const ignoradosConf = () => { try{ return JSON.parse(localStorage.getItem('confIgn:'+st.emp.id) || '{}'); }catch(e){ return {}; } };
 function ignorarConf(id){ try{ const o = ignoradosConf(); o[id] = 1; localStorage.setItem('confIgn:'+st.emp.id, JSON.stringify(o)); }catch(e){} }
 function desenharConferencia(){
-  const box = $('cConf'); if(!box) return;
+  const corpo = $('cConfCorpo'); if(!corpo) return;
   const mes = st.cMes || mesAtual(), ant = mesMais(mes, -1);
   const doAnt = st.contas.filter(c=>c.vencimento.startsWith(ant)), doMes = st.contas.filter(c=>c.vencimento.startsWith(mes));
-  if(!doAnt.length){ box.innerHTML = `<h4>Conferência com ${nomeMesC(ant)}</h4><div class="cvazio">Nenhuma conta em ${nomeMesC(ant)} para comparar.</div>`; return; }
+  $('cConfT').textContent = `Conferência com ${nomeMesC(ant)}`;
+  st.cFalta = [];
+  if(!doAnt.length){ $('cConfRes').textContent = ''; corpo.innerHTML = `<div class="cvazio">Nenhuma conta em ${nomeMesC(ant)} para comparar.</div>`; return; }
   const ign = ignoradosConf(), conf = conferirMes(doAnt, doMes);
   const semana = d => Math.min(4, Math.floor((+d.slice(8)-1)/7)+1);
   const hoje = hojeISO(), semAtual = mes===hoje.slice(0,7) ? semana(hoje) : null;
-  const falta = conf.filter(x=>!x.m && !ign[x.a.id]).length;
-  let h = `<h4>Conferência com ${nomeMesC(ant)}</h4><div class="cres">${conf.length - conf.filter(x=>!x.m).length} de ${conf.length} já estão em ${nomeMesC(mes)}${falta ? ` · <b class="cfalta">${falta} podem estar faltando</b>` : ' · <b class="cok">nada faltando</b>'}</div>`;
+  const falta = conf.filter(x=>!x.m && !ign[x.a.id]), achou = conf.filter(x=>x.m), ignor = conf.filter(x=>!x.m && ign[x.a.id]);
+  st.cFalta = falta.map(x=>x.a);
+  $('cConfRes').innerHTML = `${achou.length} de ${conf.length} contas de ${nomeMesC(ant)} já estão em ${nomeMesC(mes)}`
+    + (falta.length ? ` · <b class="cfalta">${falta.length} para revisar</b>` : ' · <b class="cok">nada faltando</b>');
+  let h = '';
+  if(!falta.length) h += `<div class="cfeito">✓ Tudo conferido. Nenhuma conta de ${nomeMesC(ant)} ficou para trás.</div>`;
   for(let w=1; w<=4; w++){
-    const g = conf.filter(x=>semana(x.a.vencimento)===w); if(!g.length) continue;
+    const g = falta.filter(x=>semana(x.a.vencimento)===w); if(!g.length) continue;
     const ini = (w-1)*7+1, fim = w===4 ? 'fim' : w*7;
-    h += `<div class="csem${w===semAtual?' agora':''}"><div class="csemh">Semana ${w} · dias ${ini} a ${fim}${w===semAtual?' · <b>esta semana</b>':''}</div>`;
-    for(const {a, m} of g){
-      const st2 = m ? 'ok' : ign[a.id] ? 'ign' : 'falta';
-      h += `<div class="citem ${st2}"><div><b>${esc(a.recebedor)}</b><span>${dataBRc(a.vencimento)} · ${brl(a.valor)}</span></div>`
-        + (m ? `<em title="${esc(m.recebedor)} · ${dataBRc(m.vencimento)} · ${brl(m.valor)}">✓ ${dataBRc(m.vencimento)}</em>`
-            : st2==='ign' ? '<em>ignorada</em>'
-            : `<span class="cacts"><button class="btn sm primary" data-inc="${a.id}" type="button">+ Incluir</button><button class="btn sm" data-ign="${a.id}" type="button" title="Não se repete neste mês">Não vem</button></span>`) + `</div>`;
-    }
+    h += `<div class="csem${w===semAtual?' agora':''}"><div class="csemh">Dias ${ini} a ${fim}${w===semAtual?' · esta semana':''}</div>`;
+    for(const {a} of g) h += `<div class="citem"><div><b>${esc(a.recebedor)}</b><span>${dataBRc(a.vencimento)} · ${brl(a.valor)}</span></div>`
+      + `<span class="cacts"><button class="btn sm primary" data-inc="${a.id}" type="button">Incluir</button><button class="lnk" data-ign="${a.id}" type="button" title="Não se repete neste mês">ignorar</button></span></div>`;
     h += `</div>`;
   }
-  box.innerHTML = h;
-  box.querySelectorAll('[data-ign]').forEach(b=>b.onclick=()=>{ ignorarConf(b.dataset.ign); desenharConferencia(); });
-  box.querySelectorAll('[data-inc]').forEach(b=>b.onclick=async()=>{
+  if(achou.length || ignor.length){
+    h += `<details class="cachou"><summary>${achou.length} já encontrada(s)${ignor.length ? ` · ${ignor.length} ignorada(s)` : ''}</summary>`;
+    for(const {a, m} of achou) h += `<div class="citem ok"><div><b>${esc(a.recebedor)}</b><span>${dataBRc(a.vencimento)} · ${brl(a.valor)}</span></div><em title="${esc(m.recebedor)} · ${dataBRc(m.vencimento)} · ${brl(m.valor)}">✓ ${dataBRc(m.vencimento)}</em></div>`;
+    for(const {a} of ignor) h += `<div class="citem ign"><div><b>${esc(a.recebedor)}</b><span>${dataBRc(a.vencimento)} · ${brl(a.valor)}</span></div><button class="lnk" data-des="${a.id}" type="button">desfazer</button></div>`;
+    h += `</details>`;
+  }
+  const aberto = corpo.querySelector('details.cachou[open]');
+  corpo.innerHTML = h;
+  if(aberto){ const d = corpo.querySelector('details.cachou'); if(d) d.open = true; }
+  corpo.querySelectorAll('[data-ign]').forEach(b=>b.onclick=()=>{ ignorarConf(b.dataset.ign); desenharConferencia(); desenharKpisContas(); });
+  corpo.querySelectorAll('[data-des]').forEach(b=>b.onclick=()=>{ try{ const o = ignoradosConf(); delete o[b.dataset.des]; localStorage.setItem('confIgn:'+st.emp.id, JSON.stringify(o)); }catch(e){} desenharConferencia(); desenharKpisContas(); });
+  corpo.querySelectorAll('[data-inc]').forEach(b=>b.onclick=async()=>{
     const a = st.contas.find(c=>c.id===b.dataset.inc); if(!a) return; b.disabled = true;
     const item = { recebedor:a.recebedor, valor:a.valor, vencimento:somaMes(a.vencimento, 1) };
     try{ const r = await api('contas',{method:'POST', body:{empresaId:st.emp.id, itens:[item]}}); st.contas.push(...r); desenharContas(); desenharCalendario(); toast(`${a.recebedor} incluída em ${dataBRc(item.vencimento)} (confira o valor)`); }
     catch(e){ b.disabled = false; falha(e); } });
 }
+// gaveta da conferência (abre pela direita)
+function abrirConferencia(){ document.body.classList.add('conf-open'); $('cConf').setAttribute('aria-hidden','false'); setTimeout(()=>$('cConfX').focus({preventScroll:true}), 50); }
+function fecharConferencia(){ document.body.classList.remove('conf-open'); $('cConf').setAttribute('aria-hidden','true'); }
+document.body.append($('cConf'), $('cConfVeu'));   // fora das caixas com efeito de vidro, para ficar presa à tela
+$('cConfX').onclick = fecharConferencia; $('cConfVeu').onclick = fecharConferencia;
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('conf-open')) fecharConferencia(); });
+// abas de mês: os próximos ficam à vista; os outros, num seletor. Ano muito fora do normal ganha um alerta
+const mesEstranho = m => { const d = (+m.slice(0,4) - +mesAtual().slice(0,4))*12 + (+m.slice(5) - +mesAtual().slice(5)); return d < -24 || d > 24; };
 function desenharAbasMeses(){
   const box = $('cMeses'); if(!box) return;
-  const ms = new Set(st.contas.map(c=>c.vencimento.slice(0,7))); ms.add(mesAtual()); ms.add(mesMais(mesAtual(),1)); ms.add(st.cMes);
-  const lista = [...ms].sort();
-  box.innerHTML = lista.map(m=>{ const n = st.contas.filter(c=>c.vencimento.startsWith(m)).length;
-    return `<button type="button" class="${m===st.cMes?'on':''}" data-m="${m}">${nomeMesC(m)}${n?`<em>${n}</em>`:''}</button>`; }).join('');
+  const cur = mesAtual(), qtd = m => st.contas.filter(c=>c.vencimento.startsWith(m)).length;
+  const todos = new Set(st.contas.map(c=>c.vencimento.slice(0,7))); todos.add(st.cMes);
+  const vis = new Set(); for(let k=-2; k<=3; k++) vis.add(mesMais(cur, k)); vis.add(st.cMes);
+  const lista = [...vis].filter(m => m===st.cMes || qtd(m) || (m>=mesMais(cur,-1) && m<=mesMais(cur,1)) || m===cur).sort();
+  const outros = [...todos].filter(m=>!lista.includes(m) && !mesEstranho(m)).sort();
+  const estranhos = [...todos].filter(m=>!lista.includes(m) && mesEstranho(m)).sort();
+  const chip = m => { const n = qtd(m), ruim = mesEstranho(m);
+    return `<button type="button" class="${m===st.cMes?'on':''}${ruim?' ruim':''}" data-m="${m}"${ruim?' title="Vencimento com ano fora do comum: confira a data dessas contas"':''}>${ruim?'⚠ ':''}${nomeMesC(m)}${m===cur?'<i>hoje</i>':''}${n?`<em>${n}</em>`:''}</button>`; };
+  box.innerHTML = lista.map(chip).join('') + estranhos.map(chip).join('')
+    + (outros.length ? `<select class="coutros" aria-label="Outros meses"><option value="">Outros meses</option>${outros.map(m=>`<option value="${m}">${nomeMesC(m)} · ${qtd(m)}</option>`).join('')}</select>` : '');
   box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ st.cMes = b.dataset.m; desenharContas(); });
+  const sel = box.querySelector('.coutros'); if(sel) sel.onchange = () => { if(sel.value){ st.cMes = sel.value; desenharContas(); } };
   const on = box.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest', inline:'center'});
 }
-function totalContasMes(){
-  const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes)); if(!doMes.length){ $('cTotal').textContent=''; return; }
-  const soma = l => brl(l.reduce((t,c)=>t+c.valor,0)), pg = doMes.filter(c=>c.pago), inc = doMes.filter(c=>c.incluido && !c.pago), nada = doMes.filter(c=>!c.incluido && !c.pago);
-  $('cTotal').innerHTML = `${doMes.length} conta(s) em ${nomeMesC(st.cMes)} · total ${soma(doMes)}<br><span class="ctpg">pagas ${pg.length} (${soma(pg)})</span> · <span class="ctinc">no banco, a pagar ${inc.length} (${soma(inc)})</span> · <span class="ctnada">não incluídas ${nada.length} (${soma(nada)})</span>`;
+// resumo do mês em 3 blocos: a pagar, pagas e o que pode estar faltando do mês anterior
+function desenharKpisContas(){
+  const box = $('cKpis'); if(!box) return;
+  const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes));
+  const soma = l => brl(l.reduce((t,c)=>t+c.valor,0));
+  const pg = doMes.filter(c=>c.pago), ab = doMes.filter(c=>!c.pago), banco = ab.filter(c=>c.incluido), fora = ab.filter(c=>!c.incluido);
+  const falta = (st.cFalta || []), ant = nomeMesC(mesMais(st.cMes, -1));
+  const vencidas = ab.filter(c=>c.vencimento<hojeISO());
+  box.innerHTML = `<div class="ckpi"><span>A pagar em ${nomeMesC(st.cMes)}</span><b>${soma(ab)}</b><small>${ab.length} conta(s)${ab.length ? ` · ${banco.length} no banco · <span class="${fora.length?'ctnada':''}">${fora.length} fora do banco</span>` : ''}${vencidas.length ? ` · <span class="ctnada">${vencidas.length} vencida(s)</span>` : ''}</small></div>`
+    + `<div class="ckpi"><span>Pagas</span><b class="ctpg">${soma(pg)}</b><small>${pg.length} de ${doMes.length} conta(s)</small></div>`
+    + (falta.length
+      ? `<button type="button" class="ckpi alerta" id="bRevisar"><span>Podem estar faltando</span><b>${falta.length} conta(s)</b><small>de ${ant} · ${soma(falta)} <u>Revisar →</u></small></button>`
+      : `<button type="button" class="ckpi" id="bRevisar"><span>Conferência com ${ant}</span><b class="ctpg">✓ Em dia</b><small>nada ficou para trás · <u>ver</u></small></button>`);
+  $('bRevisar').onclick = abrirConferencia;
 }
+function totalContasMes(){
+  const doMes = st.contas.filter(c=>c.vencimento.startsWith(st.cMes));
+  $('cTotal').textContent = doMes.length ? `${doMes.length} conta(s) · total ${brl(doMes.reduce((t,c)=>t+c.valor,0))}` : '';
+  desenharKpisContas();
+}
+const SITUACAO = { apagar:['A pagar','ap'], banco:['No banco','bc'], pago:['Paga','pg'] };
+const situacaoDe = c => c.pago ? 'pago' : c.incluido ? 'banco' : 'apagar';
+function pintarSituacao(b, c){ const [t, k] = SITUACAO[situacaoDe(c)]; b.className = 'cstb '+k; b.textContent = t;
+  b.title = situacaoDe(c)==='apagar' ? 'Clique quando incluir no banco' : situacaoDe(c)==='banco' ? 'Clique quando for paga' : 'Clique para voltar para "a pagar"'; }
 function desenharContas(){
   const tb=$('cLista'); tb.innerHTML=''; ordenarContas();
   const hoje=hojeISO(); resumoContas();
@@ -417,26 +461,27 @@ function desenharContas(){
   desenharAbasMeses(); desenharConferencia(); desenharPasta();
   if(!$('nData').value || !$('nData').value.startsWith(st.cMes)) $('nData').value = st.cMes===hoje.slice(0,7) ? hoje : st.cMes+'-01';
   totalContasMes();
-  if(!doMes.length) tb.innerHTML=`<tr><td colspan="7" style="color:var(--muted);padding:14px 8px">Nenhuma conta em ${nomeMesC(st.cMes)}. Adicione na linha acima, use "Colar do Excel" ou inclua as do mês anterior pela conferência ao lado.</td></tr>`;
+  if(!doMes.length) tb.innerHTML=`<tr class="cvaziol"><td colspan="6">Nenhuma conta em ${nomeMesC(st.cMes)}. Use <b>+ Nova conta</b>, cole do Excel (em <b>Mais</b>) ou inclua as do mês anterior pela conferência.</td></tr>`;
   for(const c of doMes){
-    const tr=document.createElement('tr'); tr.className = c.vencimento<hoje ? 'pass' : '';
-    tr.innerHTML = `<td><input maxlength="120"></td><td class="cv2"><input inputmode="decimal"></td><td class="cd2"><input type="date"></td><td class="cchk"><label class="chkc inc" title="Incluída no banco"><input type="checkbox" data-k="incluido"></label></td><td class="cchk"><label class="chkc pg" title="Paga"><input type="checkbox" data-k="pago"></label></td><td class="cpdf"></td><td class="ca"><button class="x" title="Apagar conta" type="button">×</button></td>`;
+    const tr=document.createElement('tr'); tr.className = c.vencimento<hoje && !c.pago ? 'pass' : '';
+    tr.innerHTML = `<td><input maxlength="120" aria-label="Recebedor"></td><td class="cv2"><input inputmode="decimal" aria-label="Valor"></td><td class="cd2"><input type="date" aria-label="Vencimento"></td><td class="cst"><button type="button"></button></td><td class="cpdf"></td><td class="ca"><button class="x" title="Apagar conta" type="button">×</button></td>`;
     celulaPdf(tr.querySelector('.cpdf'), c);
-    const [iR,iV,iD] = tr.querySelectorAll('input:not([type=checkbox])');
+    const [iR,iV,iD] = tr.querySelectorAll('input');
     tr.classList.toggle('cpaga', !!c.pago);
-    tr.querySelectorAll('input[type=checkbox]').forEach(cb=>{ cb.checked = !!c[cb.dataset.k];
-      cb.onchange = async () => { const k = cb.dataset.k, v = cb.checked, body = { [k]: v };
-        if(k==='pago' && v && !c.incluido){ body.incluido = true; tr.querySelector('[data-k=incluido]').checked = true; }   // paga implica incluída
-        try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body})); tr.classList.toggle('cpaga', !!c.pago); totalContasMes(); desenharCalendario(); }
-        catch(e){ cb.checked = !v; falha(e); } }; });
-    iR.value=c.recebedor; iV.value=brl2(c.valor); iD.value=c.vencimento;
+    const bS = tr.querySelector('.cst button'); pintarSituacao(bS, c);
+    bS.onclick = async () => {
+      const prox = { apagar:{incluido:true, pago:false}, banco:{incluido:true, pago:true}, pago:{incluido:false, pago:false} }[situacaoDe(c)];
+      const antes = { incluido:c.incluido, pago:c.pago }; Object.assign(c, prox); pintarSituacao(bS, c); tr.classList.toggle('cpaga', !!c.pago);
+      try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body:prox})); pintarSituacao(bS, c); totalContasMes(); desenharCalendario(); }
+      catch(e){ Object.assign(c, antes); pintarSituacao(bS, c); tr.classList.toggle('cpaga', !!c.pago); falha(e); } };
+    iR.value=c.recebedor; iR.title=c.recebedor; iV.value=brl2(c.valor); iD.value=c.vencimento;
     const salvar = async () => {
       const novo={ recebedor:iR.value.trim(), valor:lerValor(iV.value), vencimento:iD.value };
       if(novo.recebedor===c.recebedor && novo.valor===c.valor && novo.vencimento===c.vencimento) return;
-      if(!novo.recebedor || isNaN(novo.valor) || !novo.vencimento){ tr.className='erro'; return toast('Preencha recebedor, valor e data.'); }
-      tr.className='salvando'; const mudouData = novo.vencimento!==c.vencimento;
-      try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body:novo})); tr.className = c.vencimento<hojeISO() ? 'pass' : ''; iV.value=brl2(c.valor); desenharCalendario(); toast('Conta salva'); if(mudouData) desenharContas(); else resumoContas(); }
-      catch(e){ tr.className='erro'; falha(e); }
+      if(!novo.recebedor || isNaN(novo.valor) || !novo.vencimento){ tr.classList.add('erro'); return toast('Preencha recebedor, valor e data.'); }
+      tr.classList.remove('erro'); tr.classList.add('salvando'); const mudouData = novo.vencimento!==c.vencimento;
+      try{ Object.assign(c, await api('contas?id='+c.id,{method:'PUT', body:novo})); tr.classList.remove('salvando'); tr.classList.toggle('pass', c.vencimento<hojeISO() && !c.pago); iV.value=brl2(c.valor); iR.title=c.recebedor; desenharCalendario(); toast('Conta salva'); if(mudouData) desenharContas(); else { resumoContas(); totalContasMes(); } }
+      catch(e){ tr.classList.remove('salvando'); tr.classList.add('erro'); falha(e); }
     };
     [iR,iV,iD].forEach(i=>{ i.addEventListener('change', salvar); i.addEventListener('keydown', e=>{ if(e.key==='Enter') i.blur(); }); });
     tr.querySelector('.x').onclick = async () => {
@@ -459,8 +504,18 @@ async function adicionarConta(){
   }catch(e){ falha(e); }
   $('bAddConta').disabled=false;
 }
-$('bAddConta').onclick = adicionarConta;
-['nRec','nVal','nData'].forEach(id=>$(id).addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); adicionarConta(); } }));
+$('cNova').onsubmit = e => { e.preventDefault(); adicionarConta(); };
+$('cNova').addEventListener('keydown', e=>{ if(e.key==='Escape') fecharNovaConta(); });
+function abrirNovaConta(){ $('cNova').hidden = false; $('bNovaConta').hidden = true; setTimeout(()=>$('nRec').focus(), 30); }
+function fecharNovaConta(){ $('cNova').hidden = true; $('bNovaConta').hidden = false; }
+$('bNovaConta').onclick = abrirNovaConta;
+$('bNovaFechar').onclick = fecharNovaConta;
+// menu "Mais": colar, importar e exportar
+function fecharMenuContas(){ $('cMenu').hidden = true; $('bCMais').setAttribute('aria-expanded','false'); }
+$('bCMais').onclick = e => { e.stopPropagation(); const abre = $('cMenu').hidden; $('cMenu').hidden = !abre; $('bCMais').setAttribute('aria-expanded', String(abre)); };
+$('cMenu').addEventListener('click', () => setTimeout(fecharMenuContas, 0));
+document.addEventListener('click', e => { if(!e.target.closest('.cmenu')) fecharMenuContas(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape') fecharMenuContas(); });
 $('nVal').addEventListener('blur', () => { const v=lerValor($('nVal').value); if(!isNaN(v)) $('nVal').value=brl2(v); });
 
 function lerColagem(txt){
@@ -787,10 +842,11 @@ async function prepararAnexo(f){
   } finally { URL.revokeObjectURL(url); }
 }
 let pdfConta = null;
+const CLIPE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20.5 11.5-8.3 8.3a5.2 5.2 0 0 1-7.4-7.4l8.6-8.6a3.5 3.5 0 0 1 4.9 4.9l-8.5 8.6a1.7 1.7 0 0 1-2.5-2.5l7.9-7.9"/></svg>';
 function celulaPdf(td, c){
   td.innerHTML = c.anexo
-    ? `<span class="pdfok"><a href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="${esc(c.anexo)}">📎 Ver ${extAnexo(c)==='pdf'?'PDF':'imagem'}</a><button class="x" type="button" title="Remover o arquivo">×</button></span>`
-    : `<button class="btn sm pdfadd" type="button" title="PDF ou imagem (JPG, PNG, WebP)">Anexar arquivo</button>`;
+    ? `<span class="pdfok"><a class="clip on" href="${ANEXO_URL(c.id)}" target="_blank" rel="noopener" title="Ver ${extAnexo(c)==='pdf'?'PDF':'imagem'}: ${esc(c.anexo)}">${CLIPE}</a><button class="x clipx" type="button" title="Remover o arquivo">×</button></span>`
+    : `<button class="clip pdfadd" type="button" title="Anexar PDF ou imagem (JPG, PNG, WebP)">${CLIPE}</button>`;
   const add = td.querySelector('.pdfadd');
   if(add) add.onclick = () => { pdfConta = { c, td }; $('pdfFile').click(); };
   const rm = td.querySelector('.pdfok .x');
@@ -803,7 +859,7 @@ const paraBase64 = f => new Promise((ok, erro) => { const r=new FileReader(); r.
 $('pdfFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value=''; const alvo = pdfConta; pdfConta = null;
   if(!f || !alvo) return;
-  alvo.td.innerHTML = '<small class="hint" style="margin:0">enviando…</small>';
+  alvo.td.innerHTML = '<span class="clip envia" title="Enviando…"></span>';
   try{ const r = await api('anexos?conta='+alvo.c.id, {method:'POST', body: await prepararAnexo(f)});
     alvo.c.anexo = r.anexo; toast('Arquivo anexado'); desenharCalendario(); }
   catch(err){ falha(err); }
@@ -897,7 +953,7 @@ $('bZipPdf').onclick = async () => {
   const mes = st.cMes || mesAtual(), lista = st.contas.filter(c=>c.vencimento.startsWith(mes) && c.anexo);
   const nomeZip = MESES_EXT[+mes.slice(5)-1];
   if(!lista.length) return toast(`Nenhuma conta de ${nomeMesC(mes)} tem arquivo anexado.`);
-  const b = $('bZipPdf'); b.disabled = true; b.textContent = 'Gerando zip…';
+  const b = $('bZipPdf'); b.disabled = true; b.textContent = 'Gerando zip…'; toast('Gerando o zip…');
   try{
     await carregarJSZip();
     const zip = new JSZip(), usados = new Map(), falhas = [];
@@ -914,7 +970,7 @@ $('bZipPdf').onclick = async () => {
     setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
     toast(`${nomeZip}.zip: ${lista.length - falhas.length} arquivo(s)` + (falhas.length ? ` · não consegui baixar: ${falhas.join(', ')}` : ''));
   }catch(err){ falha(err); }
-  b.disabled = false; b.textContent = 'Exportar zip';
+  b.disabled = false; b.innerHTML = 'Exportar zip<small>todos os arquivos do mês</small>';
 };
 
 /* ---------- contas a pagar: sub-aba "Pasta" (cada PDF = uma conta; nome BENEFICIARIO_VALOR_DD_MM_AAAA) ---------- */

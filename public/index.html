@@ -145,30 +145,47 @@
     </div>
     <div class="contasbox" id="contasBox" hidden>
       <div class="cbh"><h3>Contas a pagar</h3><span class="cbs" id="cbResumo"></span>
-        <button class="btn sm" id="bZipPdf" type="button">Exportar zip</button><button class="btn sm" id="bImpCtrl" type="button">Importar planilha de controle</button><button class="btn sm" id="bColar" type="button">Colar do Excel</button>
+        <div class="cmenu"><button class="btn sm cmais" id="bCMais" type="button" aria-haspopup="menu" aria-expanded="false" title="Mais opções">Mais<span class="seta">▾</span></button>
+          <div class="cmenupop" id="cMenu" role="menu" hidden>
+            <button type="button" role="menuitem" id="bColar">Colar do Excel<small>contas copiadas de uma planilha</small></button>
+            <button type="button" role="menuitem" id="bImpCtrl">Importar planilha de controle<small>arquivo .xlsx com uma aba por mês</small></button>
+            <button type="button" role="menuitem" id="bZipPdf">Exportar zip<small>todos os arquivos do mês</small></button>
+          </div></div>
+        <button class="btn sm primary" id="bNovaConta" type="button">+ Nova conta</button>
         <input type="file" id="ctrlFile" accept=".xlsx,.xlsm,.xls,.xlsb" hidden></div>
-      <div class="cmeses" id="cMeses"></div>
-      <div class="seg csub" id="cSub"><button type="button" data-v="planilha" class="on">Planilha</button><button type="button" data-v="pasta">Pasta</button></div>
+      <div class="cbar"><div class="cmeses" id="cMeses"></div>
+        <div class="seg csub" id="cSub"><button type="button" data-v="planilha" class="on">Lista</button><button type="button" data-v="pasta">Pasta</button></div></div>
+      <div class="ckpis" id="cKpis"></div>
       <div class="cpasta" id="cPasta" hidden>
         <input type="file" id="pastaFile" accept="application/pdf,.pdf,image/*" multiple hidden>
         <div class="cpastah"><span id="cPastaInfo"></span><button class="btn sm primary" id="bPastaAdd" type="button">Adicionar arquivos</button></div>
         <div class="cpastag" id="cPastaG"></div>
-        <small class="hint">Arraste os PDFs ou imagens (JPG, PNG, WebP) para esta pasta com o nome no padrão <b>BENEFICIARIO_VALOR_DD_MM_AAAA</b> (ex.: <code>COVELI_219,84_01_12_2026.pdf</code>): cada arquivo vira uma conta a pagar com esse beneficiário, valor e vencimento. Se a conta já existir sem PDF, o arquivo é anexado a ela. E todo PDF anexado na planilha aparece aqui com o nome no mesmo padrão.</small>
+        <small class="hint">Arraste os PDFs ou imagens (JPG, PNG, WebP) para esta pasta com o nome no padrão <b>BENEFICIARIO_VALOR_DD_MM_AAAA</b> (ex.: <code>COVELI_219,84_01_12_2026.pdf</code>): cada arquivo vira uma conta a pagar com esse beneficiário, valor e vencimento. Se a conta já existir sem PDF, o arquivo é anexado a ela. E todo PDF anexado na lista aparece aqui com o nome no mesmo padrão.</small>
       </div>
       <div class="cgrid">
         <div class="cplan">
-          <table class="ctab">
-            <thead><tr><th>Recebedor</th><th class="cv2">Valor (R$)</th><th class="cd2">Vencimento</th><th class="cchk" title="Incluída / agendada no banco">No banco</th><th class="cchk">Pago</th><th class="cpdf">PDF</th><th class="ca"></th></tr></thead>
-            <tbody><tr class="novo"><td><input id="nRec" maxlength="120" placeholder="Nome do recebedor"></td><td class="cv2"><input id="nVal" inputmode="decimal" placeholder="0,00"></td><td class="cd2"><input id="nData" type="date"></td><td class="cchk"></td><td class="cchk"></td><td class="cpdf"><small class="hint" style="margin:0">depois de adicionar</small></td><td class="ca"><button class="btn sm primary" id="bAddConta" type="button">+<span class="lbl"> Adicionar</span></button></td></tr></tbody>
+          <form class="cnova" id="cNova" hidden autocomplete="off">
+            <input id="nRec" maxlength="120" placeholder="Recebedor" aria-label="Recebedor">
+            <input id="nVal" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor">
+            <input id="nData" type="date" aria-label="Vencimento">
+            <button class="btn sm primary" id="bAddConta" type="submit">Adicionar</button>
+            <button class="btn sm" id="bNovaFechar" type="button">Fechar</button>
+          </form>
+          <table class="ctab clista">
+            <thead><tr><th>Recebedor</th><th class="cv2">Valor</th><th class="cd2">Vencimento</th><th class="cst">Situação</th><th class="cpdf" aria-label="Arquivo"></th><th class="ca" aria-label="Apagar"></th></tr></thead>
+            <tbody id="cLista"></tbody>
           </table>
-          <div class="cscroll"><table class="ctab"><tbody id="cLista"></tbody></table></div>
           <div class="ctotal" id="cTotal"></div>
         </div>
-        <aside class="cconf" id="cConf"></aside>
       </div>
       <input type="file" id="pdfFile" accept="application/pdf,.pdf,image/*" hidden>
-      <small class="hint">Cada mês é uma aba, como na planilha de controle. Ao lado, a conferência mostra o que foi pago no mês anterior, semana a semana, e marca o que ainda não apareceu neste mês. Cada alteração salva sozinha e já aparece no calendário do cliente. Anexe o PDF ou a foto do boleto ou da nota (até 3 MB; fotos maiores são reduzidas sozinhas).</small>
+      <small class="hint">Clique em qualquer campo para editar; salva sozinho. A situação muda com um clique: a pagar, no banco, paga. O clipe anexa o boleto ou a nota (PDF ou foto).</small>
     </div>
+    <aside class="cconf" id="cConf" aria-label="Conferência com o mês anterior" aria-hidden="true">
+      <div class="cconfh"><div><h4 id="cConfT">Conferência</h4><div class="cres" id="cConfRes"></div></div><button class="cconfx" id="cConfX" type="button" title="Fechar (Esc)">×</button></div>
+      <div class="cconfc" id="cConfCorpo"></div>
+    </aside>
+    <div class="cconfveu" id="cConfVeu"></div>
     <div class="ctrbox" id="contratosBox" hidden>
       <div class="cbh"><h3>Contratos</h3><span class="cbs" id="ctrResumo"></span><button class="btn sm primary" id="bNovoCtr" type="button">+ Novo contrato</button></div>
       <div id="ctrLista"></div>
