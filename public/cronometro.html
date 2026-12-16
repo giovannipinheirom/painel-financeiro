@@ -8,9 +8,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="/img/favicon.png">
 <meta name="theme-color" content="#902884">
+<script>try{var t=localStorage.getItem('tema'),h=document.documentElement;h.dataset.theme=(t==='escuro'||t==='azul'||(t!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light';if(t==='azul')h.dataset.azul='1'}catch(e){}</script>
 <style>
-:root{--m:#902884;--a:#566BAF;--bg:#f5f4fa;--card:#fff;--tx:#1f1b2e;--mu:#6b6880}
-@media(prefers-color-scheme:dark){:root{--bg:#14121c;--card:#1e1b29;--tx:#f1eff7;--mu:#a19db3}}
+:root{--m:#902884;--a:#566BAF;--bg:#f5f4fa;--card:#fff;--tx:#1f1b2e;--mu:#6b6880;--lk:#566BAF}
+/* temas: o mesmo escolhido no painel (localStorage 'tema': auto, escuro, azul ou claro) */
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14121c;--card:#1e1b29;--tx:#f1eff7;--mu:#a19db3;--lk:#9db0ec}
+:root[data-theme="dark"][data-azul]{--bg:#0f2142;--card:#172b50;--tx:#eef3fb;--mu:#9fb3d1;--lk:#a9c1ff}
+:root[data-azul]{background:#0b1a35}
+:root[data-azul] body{background:linear-gradient(180deg,#10254a 0%,#0b1a35 100%) fixed;background-color:#0b1a35}
+.tembtn{width:36px;height:36px;padding:7px;border-radius:12px;background:transparent;border:1px solid rgba(127,127,160,.3);color:var(--mu);display:inline-flex;align-items:center;justify-content:center}
+.tembtn svg{width:20px;height:20px}
+header .dir{display:flex;align-items:center;gap:12px}
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px}
@@ -44,7 +52,7 @@ button:disabled{opacity:.4;cursor:default}
 .hist .tot{margin:10px 4px;font-size:13px;color:var(--mu)}
 .sync{font-size:12px;color:var(--mu);margin-top:10px}
 .aj{margin-top:18px;text-align:left;border:1px solid rgba(127,127,160,.25);border-radius:14px;padding:4px 14px}
-.aj summary{cursor:pointer;font-weight:600;font-size:14px;padding:10px 0;color:var(--a)}
+.aj summary{cursor:pointer;font-weight:600;font-size:14px;padding:10px 0;color:var(--lk)}
 .aj .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(127,127,160,.15);font-size:14px}
 .aj .row b{flex-basis:100%;font-weight:600}
 .aj input{font:500 15px Inter,sans-serif;padding:7px 8px;border-radius:10px;border:1px solid rgba(127,127,160,.35);background:transparent;color:var(--tx)}
@@ -96,7 +104,7 @@ body.adm .vivo,body.adm .rel,body.adm .eq,body.adm header{max-width:1000px}
 </style>
 </head>
 <body>
-<header><img src="/img/logo.png" alt="inova com valor"><div class="usr" id="usr" hidden><span id="usrNome"></span><button class="ghost" id="bSair">Sair</button></div></header>
+<header><img src="/img/logo.png" alt="inova com valor" id="logo"><div class="dir"><div class="usr" id="usr" hidden><span id="usrNome"></span><button class="ghost" id="bSair">Sair</button></div><button class="tembtn" id="bTema" type="button" aria-label="Tema"></button></div></header>
 <form class="login" id="login" hidden>
   <h1 id="lTit">Cronômetro da jornada</h1>
   <p id="lSub">Entre com o seu e-mail e a senha que você recebeu.</p>
@@ -157,7 +165,20 @@ const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-16-saida-prevista-fixa';
+const VERSAO='2026-12-16-tema-azul';
+// ---- tema (mesma escolha do painel) ----
+const TEMAS=['auto','escuro','azul','claro'],TEMA_NOME={auto:'automático (segue o sistema)',escuro:'escuro',azul:'azul',claro:'claro'};
+function aplicarTema(){let e='auto';try{e=localStorage.getItem('tema')||'auto'}catch(x){}
+  const h=document.documentElement,az=e==='azul',d=az||e==='escuro'||(e==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  h.dataset.theme=d?'dark':'light';if(az)h.dataset.azul='1';else delete h.dataset.azul;
+  document.querySelector('meta[name="theme-color"]').content=az?'#0f2142':d?'#14121c':'#902884';
+  $('logo').src=d?'/img/logo-branca.png':'/img/logo.png';
+  const ic={auto:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor"/>',escuro:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>',
+    azul:'<path d="M12 3.2s6.3 6.6 6.3 11a6.3 6.3 0 0 1-12.6 0c0-4.4 6.3-11 6.3-11Z" fill="#5b8def" stroke="#5b8def"/>',claro:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>'};
+  $('bTema').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ic[e]+'</svg>';
+  $('bTema').title='Tema: '+TEMA_NOME[e]+'. Clique para trocar'}
+$('bTema').onclick=()=>{let e='auto';try{e=localStorage.getItem('tema')||'auto'}catch(x){}e=TEMAS[(TEMAS.indexOf(e)+1)%TEMAS.length];try{localStorage.setItem('tema',e)}catch(x){}aplicarTema()};
+aplicarTema();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicarTema)}catch(x){}
 setInterval(async()=>{try{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;
   const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}},5*60e3);
 const ADM=/^\/admin\/?$/.test(location.pathname); // /admin: administração (equipe e históricos), sem cronômetro

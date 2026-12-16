@@ -245,25 +245,28 @@ const curto = v => { const a=Math.abs(v), s=v<0?'−':''; return a>=1e6? `${s}R$
 const delta = (v, label, goodUp=true) => label==null? '' : `<span class="${(v>=0)===goodUp?'up':'dn'}">${v>=0?'▲':'▼'} ${sig(v)}</span> vs ${label}`;
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-/* ---------- tema claro / escuro ---------- */
+/* ---------- tema claro / escuro / azul ---------- */
+// O azul usa as regras do escuro (data-theme="dark") com data-azul: os cinzas viram azul-marinho (scripts/tema-azul.mjs).
 const TEMA = {
   escolha(){ try{ return localStorage.getItem('tema') || 'auto'; }catch(e){ return 'auto'; } },
   escuro(){ return document.documentElement.dataset.theme === 'dark'; },
   aplicar(avisar=true){
-    const e = this.escolha(), d = e==='escuro' || (e==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    const e = this.escolha(), az = e==='azul', d = az || e==='escuro' || (e==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     const antes = this.escuro(); document.documentElement.dataset.theme = d ? 'dark' : 'light';
-    const mt = document.querySelector('meta[name="theme-color"]'); if(mt) mt.content = d ? '#141219' : '#902884';
+    if(az) document.documentElement.dataset.azul = '1'; else delete document.documentElement.dataset.azul;
+    const mt = document.querySelector('meta[name="theme-color"]'); if(mt) mt.content = az ? '#0f2142' : d ? '#141219' : '#902884';
     this.botao(); if(avisar && antes !== d) window.dispatchEvent(new Event('temamudou'));
   },
-  trocar(){ const ord = ['auto','escuro','claro'], e = ord[(ord.indexOf(this.escolha())+1) % 3];
+  trocar(){ const ord = ['auto','escuro','azul','claro'], e = ord[(ord.indexOf(this.escolha())+1) % ord.length];
     try{ localStorage.setItem('tema', e); }catch(x){} this.aplicar();
-    if(typeof toast==='function') toast(e==='auto' ? 'Tema automático (segue o sistema)' : e==='escuro' ? 'Modo escuro' : 'Modo claro'); },
+    if(typeof toast==='function') toast(e==='auto' ? 'Tema automático (segue o sistema)' : e==='escuro' ? 'Modo escuro' : e==='azul' ? 'Tema azul' : 'Modo claro'); },
   botao(){ const b = document.getElementById('bTema'); if(!b) return; const e = this.escolha();
     const sol = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>';
     const lua = '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>';
     const auto = '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17Z" fill="currentColor"/>';
-    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${e==='auto'?auto:e==='escuro'?lua:sol}</svg>`;
-    b.title = e==='auto' ? 'Tema: automático (segue o sistema). Clique para escuro' : e==='escuro' ? 'Tema: escuro. Clique para claro' : 'Tema: claro. Clique para automático'; },
+    const gota = '<path d="M12 3.2s6.3 6.6 6.3 11a6.3 6.3 0 0 1-12.6 0c0-4.4 6.3-11 6.3-11Z" fill="#5b8def" stroke="#5b8def"/>';
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${e==='auto'?auto:e==='escuro'?lua:e==='azul'?gota:sol}</svg>`;
+    b.title = e==='auto' ? 'Tema: automático (segue o sistema). Clique para escuro' : e==='escuro' ? 'Tema: escuro. Clique para azul' : e==='azul' ? 'Tema: azul. Clique para claro' : 'Tema: claro. Clique para automático'; },
 };
 // cores dos gráficos que dependem do tema
 const TC = {
