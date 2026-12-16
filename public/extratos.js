@@ -314,23 +314,29 @@ function desenharExtratos(){
   if(!st.ext) return;
   const D = st.ext.D, P = extProcessar(D); st.ext.P = P;
   const n = D.lanc.length, ds = D.lanc.map(l=>l.d).sort();
-  $('extResumo').textContent = n ? `${n.toLocaleString('pt-BR')} lançamentos · ${extDataBR(ds[0])} a ${extDataBR(ds[ds.length-1])}${P.pend.length?` · ${P.pend.length} a classificar`:''}` : 'nenhum extrato importado';
-  $('extDrop').classList.toggle('mini', n>0);
-  // bancos
+  $('extResumo').textContent = n ? `${extDataBR(ds[0])} a ${extDataBR(ds[ds.length-1])}` : 'nenhum extrato importado';
+  $('extDrop').classList.toggle('mini', n>0); $('extBox').classList.toggle('temext', n>0);
+  // bancos e situação da classificação, em blocos
   const porB = {}; for(const l of D.lanc){ const x = porB[l.b] = porB[l.b] || { n:0, ini:l.d, fim:l.d }; x.n++; if(l.d<x.ini) x.ini=l.d; if(l.d>x.fim) x.fim=l.d; }
-  $('extBancos').innerHTML = Object.entries(porB).map(([b,x])=>`<div class="extb"><b>${esc(extNomeBanco(b))}</b><span>${x.n.toLocaleString('pt-BR')} lançamentos</span><span>${extDataBR(x.ini)} a ${extDataBR(x.fim)}</span></div>`).join('')
-    || '<div class="nodata">Arraste os extratos acima. Se a empresa já tem a planilha de conciliação, comece por "Importar planilha de referência": ela traz as regras, o de-para e o histórico.</div>';
+  const blocosB = Object.entries(porB).map(([b,x])=>`<div class="ckpi"><span>${esc(extNomeBanco(b))}</span><b>${x.n.toLocaleString('pt-BR')} <i>lançamentos</i></b><small>${extDataBR(x.ini)} a ${extDataBR(x.fim)}</small></div>`).join('');
+  const falta = P.pend.length + P.semCat.length;
+  $('extBancos').innerHTML = !n
+    ? '<div class="nodata">Arraste os extratos acima. Se a empresa já tem a planilha de conciliação, comece por "Importar planilha de referência" (em Mais): ela traz as regras, o de-para e o histórico.</div>'
+    : blocosB + (falta
+      ? `<a class="ckpi alerta" href="#extPend"><span>Falta classificar</span><b>${P.pend.length ? `${P.pend.length} <i>lançamento(s)</i>` : `${P.semCat.length} <i>classificação(ões)</i>`}</b><small>${P.pend.length && P.semCat.length ? `e ${P.semCat.length} classificação(ões) sem linha da DRE · ` : ''}ficam fora da DRE até resolver</small></a>`
+      : `<div class="ckpi"><span>Classificação</span><b class="ctpg">✓ Em dia</b><small>todos os lançamentos entram na DRE</small></div>`);
   // a classificar
   const cls = extClasses(), lista = `<datalist id="extClsLista">${cls.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
   const pend = P.pend.slice().sort((a,b)=>b.d.localeCompare(a.d)).slice(0,150);
-  $('extPend').innerHTML = (P.pend.length ? `<div class="extsub"><h4>A classificar <span>${P.pend.length} lançamento(s) sem regra · ficam fora da DRE até serem classificados</span></h4>
-      <div class="cscroll"><table class="ctab extt"><thead><tr><th>Banco</th><th>Data</th><th>Lançamento</th><th class="cv2">Valor</th><th>Classificação</th><th>Criar regra com o texto</th><th></th></tr></thead><tbody>
-      ${pend.map(l=>`<tr data-c="${esc(l.c)}"><td>${esc(extNomeBanco(l.b))}</td><td>${extDataBR(l.d)}</td><td class="extx" title="${esc(l.p)}">${esc(l.p)}</td><td class="${l.v<0?'neg':''}">${brl2(l.v)}</td>
-        <td><input class="extcls" list="extClsLista" placeholder="escolha ou digite uma nova"></td><td><label class="extrg"><input type="checkbox" class="extmk" checked><input class="extpad" value="${esc(extSugerirPadrao(l))}"></label></td><td><button class="btn sm primary extok" type="button">Salvar</button></td></tr>`).join('')}
-      </tbody></table></div>${lista}${P.pend.length>150?'<small class="hint">Mostrando os 150 mais recentes.</small>':''}</div>` : (n ? '<div class="ook">'+ICON.check+'<span>Todos os lançamentos estão classificados.</span></div>' : ''))
-    + (P.semCat.length ? `<div class="extsub"><h4>Classificações sem linha da DRE <span>escolha onde cada uma entra no resultado ("//" = fora do resultado)</span></h4>
-      <table class="ctab extt"><tbody>${P.semCat.map(x=>`<tr data-cls="${esc(x.classe)}"><td><b>${esc(x.classe)}</b></td><td>${x.n} lançamento(s) · ${brl2(x.total)}</td>
-        <td><select class="extcat"><option value="">linha da DRE…</option>${EXT_CATEGORIAS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '');
+  $('extPend').innerHTML = (P.pend.length ? `<div class="extsub"><h4>A classificar<span>escolha a classificação; a regra aplica a mesma aos próximos lançamentos com esse texto</span></h4>
+      <table class="ctab extt extl"><thead><tr><th>Lançamento</th><th class="cv2">Valor</th><th>Classificação</th><th class="ca"></th></tr></thead><tbody>
+      ${pend.map(l=>`<tr data-c="${esc(l.c)}"><td class="extx"><b title="${esc(l.p)}">${esc(l.p)}</b><small>${esc(extNomeBanco(l.b))} · ${extDataBR(l.d)}</small></td><td class="cv2 ${l.v<0?'neg':'pos'}">${brl2(l.v)}</td>
+        <td><input class="extcls" list="extClsLista" placeholder="Escolha ou digite uma nova" aria-label="Classificação"><label class="extrg" title="Desmarque para classificar só este lançamento"><input type="checkbox" class="extmk" checked><span>Regra:</span><input class="extpad" value="${esc(extSugerirPadrao(l))}" aria-label="Texto da regra"></label></td>
+        <td class="ca"><button class="btn sm primary extok" type="button">Salvar</button></td></tr>`).join('')}
+      </tbody></table>${lista}${P.pend.length>150?'<small class="hint">Mostrando os 150 mais recentes.</small>':''}</div>` : '')
+    + (P.semCat.length ? `<div class="extsub"><h4>Classificações sem linha da DRE<span>escolha onde cada uma entra no resultado ("//" = fora do resultado)</span></h4>
+      <table class="ctab extt extl"><tbody>${P.semCat.map(x=>`<tr data-cls="${esc(x.classe)}"><td class="extx"><b>${esc(x.classe)}</b><small>${x.n} lançamento(s)</small></td><td class="cv2 ${x.total<0?'neg':'pos'}">${brl2(x.total)}</td>
+        <td class="extcatc"><select class="extcat" aria-label="Linha da DRE"><option value="">Escolha a linha da DRE…</option>${EXT_CATEGORIAS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>` : '');
   // faturamento e rendimentos por mês
   const ano = ds.length ? +ds[ds.length-1].slice(0,4) : new Date().getFullYear(), mesesM = new Map(D.meses.map(x=>[x.m,x]));
   $('extMeses').innerHTML = `<table class="ctab extt"><thead><tr><th>Mês</th><th class="cv2">Faturamento bruto (R$)</th><th class="cv2">Rendimentos das aplicações (R$)</th></tr></thead><tbody>
@@ -339,7 +345,7 @@ function desenharExtratos(){
   // saldos iniciais
   const contas = [...new Set([...Object.keys(porB), ...D.saldos.map(s=>s.conta.replace(/_aplic$/,''))])].flatMap(b=>['bb','sicredi'].includes(b) ? [b, b+'_aplic'] : [b]);
   const ini = `${ano-1}-12-31`;
-  $('extSaldos').innerHTML = `<table class="ctab extt"><thead><tr><th>Conta</th><th class="cd2">Data</th><th class="cv2">Saldo (R$)</th><th>Saldos já conhecidos</th></tr></thead><tbody>
+  $('extSaldos').innerHTML = `<table class="ctab extt extl"><thead><tr><th>Conta</th><th class="cd2">Data</th><th class="cv2">Saldo (R$)</th><th>Saldos já conhecidos</th></tr></thead><tbody>
     ${contas.map(c=>{ const pts = D.saldos.filter(s=>s.conta===c); const man = pts.filter(s=>s.o==='manual').sort((a,b)=>a.d<b.d?-1:1)[0];
       const nome = c.endsWith('_aplic') ? extNomeBanco(c.replace(/_aplic$/,''))+' · aplicação' : extNomeBanco(c)+' · conta';
       return `<tr data-conta="${esc(c)}"><td>${esc(nome)}</td><td class="cd2"><input type="date" data-d value="${man?man.d:ini}"></td><td class="cv2"><input inputmode="decimal" data-s value="${man?brl2(man.s):''}" placeholder="0,00"></td>
@@ -467,11 +473,16 @@ async function extImportarAgora(files){
   $('extDrop').classList.remove('busy'); $('extFile').value='';
 }
 $('extDrop').onclick = () => $('extFile').click();
+$('bExtImp').onclick = () => $('extFile').click();
+// com extratos já importados a área de soltar fica escondida: aparece ao arrastar arquivos sobre o bloco
+['dragenter','dragover'].forEach(t=>$('extBox').addEventListener(t, e=>{ if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ e.preventDefault(); $('extBox').classList.add('arrasta'); } }));
+$('extBox').addEventListener('dragleave', e=>{ if(!e.relatedTarget || !$('extBox').contains(e.relatedTarget)) $('extBox').classList.remove('arrasta'); });
+$('extBox').addEventListener('drop', e=>{ $('extBox').classList.remove('arrasta'); if(e.target.closest('#extDrop')) return; const f = e.dataTransfer && [...e.dataTransfer.files]; if(f && f.length){ e.preventDefault(); e.stopPropagation(); $('drop').classList.remove('over'); extImportarArquivos(f); } });
 
 $('extFile').onchange = e => extImportarArquivos([...e.target.files]);
 ['dragover','dragenter'].forEach(t=>$('extDrop').addEventListener(t, e=>{ e.preventDefault(); $('extDrop').classList.add('over'); }));
 ['dragleave','drop'].forEach(t=>$('extDrop').addEventListener(t, e=>{ e.preventDefault(); if(t==='drop') e.stopPropagation(); $('extDrop').classList.remove('over'); }));
-$('extDrop').addEventListener('drop', e=>{ e.stopPropagation(); $('drop').classList.remove('over'); extImportarArquivos([...e.dataTransfer.files]); });
+$('extDrop').addEventListener('drop', e=>{ e.stopPropagation(); $('extBox').classList.remove('arrasta'); $('drop').classList.remove('over'); extImportarArquivos([...e.dataTransfer.files]); });
 
 // importar a planilha de conciliação (regras, de-para, histórico, saldos, faturamento)
 $('bExtPlan').onclick = () => $('extPlan').click();
@@ -501,7 +512,7 @@ async function extImportarPlanilha(f){
 // qualquer mudança (extrato, faturamento, saldo, carteira, regra, classificação) republica o painel sozinha
 let extTimerPainel = null;
 function extMarcarDesatualizado(){
-  $('bExtGerar').classList.add('pulsa'); $('bExtGerar').textContent = 'Atualizar painel';
+  $('extBox').classList.add('desat');
   clearTimeout(extTimerPainel); extTimerPainel = setTimeout(()=>{ extFila = extFila.then(()=>extGerarPainel(true)); }, 1200);
 }
 async function extGerarPainel(auto){
@@ -515,14 +526,14 @@ async function extGerarPainel(auto){
     // lançamentos sem classificação não travam a atualização: ficam fora do painel e aparecem no aviso
     if(!auto && !falta && pend > Math.max(20, D.lanc.length * 0.1) && !await confirmar('Atualizar o painel?', `${pend.toLocaleString('pt-BR')} de ${D.lanc.length.toLocaleString('pt-BR')} lançamentos estão sem classificação e ficam fora do painel até serem classificados.`, 'Atualizar')) return null;
     if(falta){
-      if(auto){ toast(`O painel NÃO foi atualizado: ${falta}.`); $('bExtGerar').classList.add('pulsa'); return null; }
+      if(auto){ toast(`O painel NÃO foi atualizado: ${falta}.`); $('extBox').classList.add('desat'); return null; }
       if(!await confirmar('Atualizar o painel mesmo assim?', `Atenção: ${falta}. O painel publicado vai ser substituído por um com esses dados incompletos.`, 'Atualizar mesmo assim')) return null;
     }
     const modelo = serializeModel(M.modelo);
     const rel = await api('relatorios', {method:'POST', body:{ empresaId:st.emp.id, arquivo:`Extratos até ${extDataBR(M.ultData)}`, modelo }});
     st.cache.set(rel.id, {...rel, modelo}); st.relId = rel.id; st.m = null; st.rendered = null;
     await carregarHistorico(); st.emp = await api('empresas?id='+st.emp.id); cabecalho();
-    $('bExtGerar').classList.remove('pulsa');
+    $('extBox').classList.remove('desat');
     toast(`Painel atualizado até ${extDataBR(M.ultData)}${M.P.pend.length ? ` · ${M.P.pend.length} lançamento(s) a classificar ficaram fora` : ''}`);
     return true;
   }catch(err){ falha(err); }

@@ -2136,6 +2136,55 @@ body.conf-open .cconfveu{opacity:1;pointer-events:auto}
 @media (prefers-reduced-motion:reduce){ .cconf,body.conf-open .cconf,.cconfveu{transition:none} }
 @media print{ .cconf,.cconfveu{display:none!important} }
 
+/* ===== extratos bancários: versão limpa ===== */
+.extbox .cbh{gap:8px;margin-bottom:14px}
+.extbox .cbh h3{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.extbox.desat .cmais{position:relative}
+.extbox.desat .cmais::after{content:"";position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:#ff9500;box-shadow:0 0 0 2px var(--card,#fff)}
+.extbox.temext #extDrop{display:none}
+.extbox.temext.arrasta #extDrop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:110px;padding:22px 18px;text-align:center;border-color:var(--tint);background:var(--tint-cl);animation:cmenuIn .2s ease both}
+.extbox.temext.arrasta #extDrop b{font-size:15px;font-weight:600;color:var(--ink)}
+.extbox.temext.arrasta #extDrop span{display:block}
+#extDrop:not(.mini){padding:28px 22px;text-align:center}
+.extkpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:0 0 18px}
+.extkpis .ckpi b i{font-style:normal;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:0}
+.extkpis a.ckpi{text-decoration:none;cursor:pointer;transition:transform .2s var(--sbease,ease),box-shadow .2s}
+.extkpis a.ckpi:hover{transform:translateY(-2px);box-shadow:var(--sh-2)}
+.extkpis .nodata{grid-column:1/-1}
+.extbox .extsub{margin:6px 0 22px}
+.extbox .extsub h4{font-size:16px;font-weight:700;letter-spacing:-.01em;margin-bottom:8px}
+.extbox .extsub h4 span{display:block;margin:2px 0 0;font-size:12.5px}
+#extPend{scroll-margin-top:calc(var(--toph,53px) + 16px)}
+.extl{min-width:620px}
+.extl th{padding:8px 10px;font-size:12px}
+.extl td{padding:8px 10px;border-bottom:.5px solid rgba(0,0,0,.06);background:transparent!important;position:static!important}
+:root[data-theme="dark"] .extl td{border-bottom:.5px solid rgba(255,255,255,.07)}
+.extl tbody tr{transition:background .12s}
+.extl tbody tr:hover{background:var(--fill)}
+.extl td.extx{max-width:none;white-space:normal}
+.extl .extx b{display:block;font-size:14px;font-weight:500;max-width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extl .extx small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.extl .cv2{width:120px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.extl th.cv2{text-align:right}
+.extl .cv2.pos{color:var(--pos)}
+.extl .ca{width:84px;text-align:right}
+.extl .extcls{display:block;width:100%;max-width:300px;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff)}
+.extl .extcls:focus,.extl .extpad:focus,.extl .extcat:focus{outline:none;border-color:var(--tint);box-shadow:0 0 0 3px var(--ring)}
+.extl .extrg{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--muted);max-width:300px}
+.extl .extrg input[type=checkbox]{width:15px;height:15px;flex:none;accent-color:var(--tint)}
+.extl .extrg .extpad{flex:1;width:auto;min-width:0;font-size:12px;padding:3px 6px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted)}
+.extl .extrg .extpad:hover{border-color:var(--line)}
+.extl .extrg:has(.extmk:not(:checked)) .extpad{opacity:.4;text-decoration:line-through}
+.extl .extcatc{width:280px;text-align:right}
+.extl .extcat{max-width:260px;width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px}
+.extl td input[type=date],.extl td input[inputmode]{font-size:14px}
+.extbox .extsec{margin-top:4px;background:transparent;box-shadow:none;border-top:.5px solid var(--line);border-radius:0}
+.extbox .extsec summary{list-style:none;padding:14px 4px;font-size:14px;color:var(--muted)}
+.extbox .extsec summary::-webkit-details-marker{display:none}
+.extbox .extsec summary::before{content:"▸";display:inline-block;margin-right:8px;transition:transform .2s}
+.extbox .extsec[open] summary::before{transform:rotate(90deg)}
+.extbox .extsec > div{padding:0 0 10px}
+
 /* ===== tema azul (gerado por scripts/tema-azul.mjs: não edite à mão) ===== */
 :where(:root[data-theme="dark"][data-azul]) .top{background:#131f35;border-bottom:1px solid #334b75}
 :where(:root[data-theme="dark"][data-azul]) .status{background:#131f35}

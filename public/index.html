@@ -204,11 +204,15 @@
       <div class="cbh"><h3>Extratos bancários</h3><span class="cbs" id="extResumo"></span>
         <input type="file" id="extFile" accept=".xls,.xlsx,.csv,.txt" multiple hidden>
         <input type="file" id="extPlan" accept=".xlsb,.xlsx,.xlsm,.xls" hidden>
-        <button class="btn sm primary" id="bExtAbrir" type="button">Abrir planilha</button>
-        <button class="btn sm" id="bExtPlan" type="button">Importar planilha de referência</button>
-        <button class="btn sm primary" id="bExtGerar" type="button">Atualizar painel</button></div>
+        <div class="cmenu"><button class="btn sm cmais" id="bExtMais" type="button" aria-haspopup="menu" aria-expanded="false" title="Mais opções">Mais<span class="seta">▾</span></button>
+          <div class="cmenupop" id="extMenu" role="menu" hidden>
+            <button type="button" role="menuitem" id="bExtPlan">Importar planilha de referência<small>traz regras, de-para e histórico</small></button>
+            <button type="button" role="menuitem" id="bExtGerar">Atualizar painel agora<small>o painel já se atualiza sozinho</small></button>
+          </div></div>
+        <button class="btn sm" id="bExtAbrir" type="button">Abrir planilha</button>
+        <button class="btn sm primary" id="bExtImp" type="button">+ Importar extratos</button></div>
       <div class="repdrop" id="extDrop"><b>Arraste aqui os extratos baixados do banco</b><span>BB, Sicredi, Stone, Cora e Itaú, do jeito que o banco gera (Excel ou CSV). Pode mandar vários de uma vez e períodos repetidos: o que já foi importado é reconhecido e não duplica. O painel é atualizado sozinho.</span></div>
-      <div id="extBancos" class="extbancos"></div>
+      <div id="extBancos" class="ckpis extkpis"></div>
       <div id="extPend"></div>
       <details class="extsec"><summary>Saldos iniciais das contas</summary><div id="extSaldos"></div></details>
     </div>

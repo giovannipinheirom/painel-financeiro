@@ -510,12 +510,15 @@ function abrirNovaConta(){ $('cNova').hidden = false; $('bNovaConta').hidden = t
 function fecharNovaConta(){ $('cNova').hidden = true; $('bNovaConta').hidden = false; }
 $('bNovaConta').onclick = abrirNovaConta;
 $('bNovaFechar').onclick = fecharNovaConta;
-// menu "Mais": colar, importar e exportar
-function fecharMenuContas(){ $('cMenu').hidden = true; $('bCMais').setAttribute('aria-expanded','false'); }
-$('bCMais').onclick = e => { e.stopPropagation(); const abre = $('cMenu').hidden; $('cMenu').hidden = !abre; $('bCMais').setAttribute('aria-expanded', String(abre)); };
-$('cMenu').addEventListener('click', () => setTimeout(fecharMenuContas, 0));
-document.addEventListener('click', e => { if(!e.target.closest('.cmenu')) fecharMenuContas(); });
-document.addEventListener('keydown', e => { if(e.key==='Escape') fecharMenuContas(); });
+// menus "Mais" (contas a pagar, extratos): abre no botão, fecha ao escolher, ao clicar fora ou com Esc
+function fecharMenus(exceto){ document.querySelectorAll('.cmenu').forEach(m=>{ if(m===exceto) return; m.querySelector('.cmenupop').hidden = true; m.querySelector('.cmais').setAttribute('aria-expanded','false'); }); }
+document.querySelectorAll('.cmenu').forEach(m=>{
+  const b = m.querySelector('.cmais'), pop = m.querySelector('.cmenupop');
+  b.onclick = e => { e.stopPropagation(); fecharMenus(m); const abre = pop.hidden; pop.hidden = !abre; b.setAttribute('aria-expanded', String(abre)); };
+  pop.addEventListener('click', () => setTimeout(()=>fecharMenus(), 0));
+});
+document.addEventListener('click', e => { if(!e.target.closest('.cmenu')) fecharMenus(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape') fecharMenus(); });
 $('nVal').addEventListener('blur', () => { const v=lerValor($('nVal').value); if(!isNaN(v)) $('nVal').value=brl2(v); });
 
 function lerColagem(txt){
