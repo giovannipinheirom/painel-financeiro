@@ -782,36 +782,75 @@ function desenharRepasses(){
     ? `${R.pend.length} em aberto · ${curto(soma(R.pend))}${atr.length ? ` · ${atr.length} atrasado(s)` : ''}${R.antigos.length ? ` · ${R.antigos.length} antigo(s) para conferir` : ''}`
     : 'nenhuma planilha importada';
   $('repDrop').classList.toggle('mini', !!rep.itens.length); $('repBox').classList.toggle('temrep', !!rep.itens.length);
-  $('repLista').innerHTML = !rep.itens.length ? '' : (()=>{
-    const MAX = 12, abertos = agruparRepasses(R.pend), antigos = agruparRepasses(R.antigos);
-    const vis = st.repTodos ? abertos : abertos.slice(0, MAX);
-    return (abertos.length ? `<div class="rgrid">${vis.map(g=>cartaoRepasse(g)).join('')}</div>` : '<div class="ook">'+ICON.check+'<span>Nenhum repasse em aberto.</span></div>')
-      + (abertos.length > MAX ? `<button type="button" class="btn sm rmais" onclick="st.repTodos=!st.repTodos; desenharRepasses()">${st.repTodos ? 'Mostrar menos' : `Ver todas as ${abertos.length} pessoas`}</button>` : '')
-      + (antigos.length ? `<details class="rantigos"><summary>${R.antigos.length} repasse(s) antigo(s) sem "OK" na planilha (mais de 60 dias) · provavelmente já pagos, confira<span>fora dos totais</span></summary><div class="rgrid">${antigos.map(g=>cartaoRepasse(g, true)).join('')}</div></details>` : '');
-  })();
+  st.repItens = R.pend.concat(R.antigos);
+  $('repLista').innerHTML = !rep.itens.length ? '' : calendarioRepasses(R);
   $('repInfo').textContent = rep.itens.length
     ? `Última importação: ${rep.arquivo ? rep.arquivo+' · ' : ''}${rep.em ? dataBR(rep.em) : ''} · ${rep.itens.length} repasses dos últimos 13 meses + os em aberto. Prazo contado em dias úteis (sem fins de semana e feriados nacionais, bancários e de São Paulo).`
     : 'O prazo de pagamento é contado em dias úteis a partir da solicitação (sem fins de semana e feriados nacionais, bancários e da cidade de São Paulo).';
 }
-// um bloquinho por pessoa: junta os repasses em aberto do mesmo fornecedor
-function agruparRepasses(lista){
-  const m = new Map();
-  for(const i of lista){ const k = norm(i.f || '—'); const g = m.get(k) || m.set(k, { nome:i.f || '—', itens:[] }).get(k); g.itens.push(i); }
-  return [...m.values()].map(g=>({ ...g, total:g.itens.reduce((t,i)=>t+i.v,0), prim:g.itens[0] }));   // os itens já vêm do que vence primeiro
+// calendário de repasses: cada pessoa aparece com o valor no dia em que precisa ser paga; clicar mostra os dados bancários
+const COPIAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
+const prazoRep = i => i.antigo ? 'Antigo sem "OK" na planilha: provavelmente já pago, confira' : i.atraso ? `${-i.dias} dia(s) útil(eis) de atraso` : i.dias===0 ? 'Vence hoje' : `Faltam ${i.dias} dia(s) útil(eis)`;
+function chipRepasse(i){
+  const k = st.repItens.indexOf(i), cls = i.antigo ? 'velho' : i.atraso ? 'atraso' : i.dias<=2 ? 'perto' : '';
+  return `<button type="button" class="rchip ${cls}" data-ri="${k}" title="${esc(i.f||'—')} · ${brl(i.v)} · clique para ver os dados bancários"><b>${esc(i.f||'—')}</b><span>${brl(i.v)}</span></button>`;
+}
+function calendarioRepasses(R){
+  const hoje = hojeISO(), mes = st.repMes = st.repMes || mesAtual(), [a,m] = mes.split('-').map(Number);
+  const doMes = R.pend.filter(i=>i.vence.startsWith(mes));
+  const porDia = {}; doMes.forEach(i=>{ (porDia[+i.vence.slice(8)] ||= []).push(i); });
+  const soma = l => l.reduce((t,i)=>t+i.v,0);
+  const primeiro = new Date(a,m-1,1).getDay(), nd = new Date(a,m,0).getDate();
+  let cels = '';
+  for(let k=0;k<primeiro;k++) cels += '<div class="cd fora"></div>';
+  for(let d=1; d<=nd; d++){
+    const iso = mes+'-'+String(d).padStart(2,'0'), l = porDia[d] || [];
+    cels += `<div class="cd ${iso<hoje?'pass':''} ${iso===hoje?'hoje':''} ${new Date(a,m-1,d).getDay()%6===0?'fds':''}"><div class="cdh"><span class="dn">${d}</span>${l.length>1?`<span class="dt">${curto(soma(l))}</span>`:''}</div>${l.map(chipRepasse).join('')}</div>`;
+  }
+  for(let k=0;k<(7-(primeiro+nd)%7)%7;k++) cels += '<div class="cd fora"></div>';
+  const agenda = Object.keys(porDia).map(Number).sort((x,y)=>x-y).map(d=>{ const iso = mes+'-'+String(d).padStart(2,'0');
+    return `<div class="ag ${iso<hoje?'pass':''} ${iso===hoje?'hoje':''}"><div class="agd"><b>${d}</b><span>${DIAS_SEM[new Date(a,m-1,d).getDay()]}</span></div><div class="agl">${porDia[d].map(chipRepasse).join('')}</div></div>`; }).join('')
+    || '<div class="nodata">Nenhum repasse para pagar neste mês.</div>';
+  // atrasados de meses anteriores não aparecem na grade deste mês: ficam numa faixa acima dela
+  const antes = mes===hoje.slice(0,7) ? R.pend.filter(i=>i.vence < mes+'-01') : [];
+  const atr = R.pend.filter(i=>i.atraso);
+  return `<div class="rkpis ckpis">
+      <div class="ckpi"><span>A pagar em ${nomeMesC(mes)}</span><b>${brl(soma(doMes))}</b><small>${doMes.length} repasse(s)</small></div>
+      <div class="ckpi ${atr.length?'alerta':''}"><span>Atrasados</span><b>${atr.length ? brl(soma(atr)) : '✓ Nenhum'}</b><small>${atr.length ? `${atr.length} repasse(s) depois do prazo de ${R.prazo} dias úteis` : 'tudo dentro do prazo'}</small></div>
+      <div class="ckpi"><span>Em aberto no total</span><b>${brl(soma(R.pend))}</b><small>${R.pend.length} repasse(s) a pagar</small></div>
+    </div>
+    <div class="calnav"><button type="button" data-rcal="-1" aria-label="Mês anterior">‹</button><b>${nomeMes(mes)}</b><button type="button" data-rcal="1" aria-label="Próximo mês">›</button>${mes===hoje.slice(0,7)?'':'<button type="button" data-rcal="0" class="hojeb">Hoje</button>'}</div>
+    ${antes.length ? `<div class="ratras"><span>Atrasados de meses anteriores</span><div>${antes.map(chipRepasse).join('')}</div></div>` : ''}
+    <div class="cal rcal"><div class="calh">${DIAS_SEM.map(d=>`<div>${d}</div>`).join('')}</div><div class="calg">${cels}</div></div>
+    <div class="agenda">${agenda}</div>
+    ${R.antigos.length ? `<details class="rantigos"><summary>${R.antigos.length} repasse(s) antigo(s) sem "OK" na planilha (mais de 60 dias) · provavelmente já pagos, confira<span>fora dos totais</span></summary><div class="ratras sem">${R.antigos.map(chipRepasse).join('')}</div></details>` : ''}`;
+}
+$('repLista').addEventListener('click', e=>{
+  const n = e.target.closest('[data-rcal]');
+  if(n){ const v = +n.dataset.rcal; st.repMes = v ? mesMais(st.repMes || mesAtual(), v) : mesAtual(); desenharRepasses(); return; }
+  const c = e.target.closest('[data-ri]'); if(c) abrirRepasse(st.repItens[+c.dataset.ri]);
+});
+function abrirRepasse(i){
+  if(!i) return;
+  const banc = dadosBanc(i), cls = i.antigo ? 'velho' : i.atraso ? 'atraso' : i.dias<=2 ? 'perto' : '';
+  $('mRepBox').innerHTML = `<button type="button" class="cconfx rfecha" title="Fechar (Esc)">×</button>
+    <div class="rmh"><i class="sbav">${esc(iniciaisPessoa(i.f||'?'))}</i><div><h3>${esc(i.f||'—')}</h3>${i.b?`<small>${esc(i.b)}</small>`:''}</div></div>
+    <div class="rmv">${brl(i.v)}</div>
+    <div class="rst ${cls}">${prazoRep(i)}</div>
+    <div class="rmdados">${banc
+      ? `<span>Dados bancários</span><div class="rmlin">${[i.fb && ['Banco', String(i.fb)], i.ag && ['Agência', i.ag], i.cc && [i.tc || 'Conta', i.cc], i.pix && ['PIX', i.pix]].filter(Boolean).map(([k,v])=>`<button type="button" class="rbanc" data-copia="${esc(v)}" title="Copiar ${esc(k)}"><small>${esc(k)}</small><span>${esc(v)}</span>${COPIAR}</button>`).join('')}</div>
+         <button type="button" class="btn sm primary rcopiatudo" data-copia="${esc(dadosBanc(i,false))}">Copiar tudo</button>`
+      : '<span>Dados bancários</span><div class="rsemb">A planilha não traz os dados bancários desta pessoa.</div>'}</div>
+    <div class="rmdatas"><div><span>Solicitado</span><b>${i.s.split('-').reverse().join('/')}</b></div><div><span>Pagar até</span><b>${i.vence.split('-').reverse().join('/')}</b></div></div>`;
+  $('mRep').hidden = false; setTimeout(()=>$('mRepBox').querySelector('.rfecha').focus(), 30);
 }
 const iniciaisPessoa = n => String(n).replace(/[^\p{L}\s]/gu,' ').trim().split(/\s+/).filter(Boolean).map((p,k,a)=>k===0||k===a.length-1?p[0]:'').join('').slice(0,2).toUpperCase() || '?';
-const prazoRep = i => i.atraso ? `${-i.dias} dia(s) útil(eis) de atraso` : i.dias===0 ? 'Vence hoje' : `Faltam ${i.dias} dia(s) útil(eis)`;
-const COPIAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></svg>';
-function cartaoRepasse(g, antigo=false){
-  const i = g.prim, cls = antigo ? 'velho' : i.atraso ? 'atraso' : i.dias<=2 ? 'perto' : '';
-  const bancos = [...new Set(g.itens.map(x=>dadosBanc(x)).filter(Boolean))];
-  return `<div class="rcard ${cls}">
-    <div class="rch"><i class="sbav">${esc(iniciaisPessoa(g.nome))}</i><div class="rnome"><b title="${esc(g.nome)}">${esc(g.nome)}</b>${i.b ? `<small>${esc(i.b)}</small>` : ''}</div><strong>${brl(g.total)}</strong></div>
-    <div class="rst">${antigo ? 'Fora dos totais' : prazoRep(i)}${g.itens.length>1 ? ` <span>· ${g.itens.length} repasses</span>` : ''}</div>
-    ${bancos.map(b=>`<button type="button" class="rbanc" title="Copiar dados bancários"><span>${b}</span>${COPIAR}</button>`).join('') || '<div class="rsemb">Sem dados bancários na planilha</div>'}
-    <ul class="rits">${g.itens.map(x=>`<li><span>Solicitado ${dataRep(x.s)} · pagar até <b>${dataRep(x.vence)}</b></span>${g.itens.length>1 ? `<em>${brl2(x.v)}</em>` : ''}</li>`).join('')}</ul>
-  </div>`;
-}
+$('mRep').addEventListener('click', e=>{
+  if(e.target===$('mRep') || e.target.closest('.rfecha')){ $('mRep').hidden = true; return; }
+  const b = e.target.closest('[data-copia]'); if(!b) return;
+  navigator.clipboard.writeText(b.dataset.copia).then(()=>{ toast('Copiado: '+b.dataset.copia); b.classList.add('ok'); setTimeout(()=>b.classList.remove('ok'), 1200); }, ()=>toast('Não consegui copiar'));
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('mRep').hidden) $('mRep').hidden = true; });
 async function importarRepasses(file){
   if(!file || !st.emp) return;
   $('bRepImp').disabled = true; toast('Lendo a planilha de repasses…');
@@ -1051,6 +1090,4 @@ $('pastaFile').onchange = e => { const fs = [...e.target.files]; e.target.value=
 ['dragleave','drop'].forEach(t=>$('cPasta').addEventListener(t, e=>{ e.preventDefault(); e.stopPropagation(); if(t==='drop' || !$('cPasta').contains(e.relatedTarget)) $('cPasta').classList.remove('over'); }));
 $('cPasta').addEventListener('drop', e=>subirNaPasta([...e.dataTransfer.files]));
 
-// repasses: clicar nos dados bancários copia (para colar no banco)
-document.addEventListener('click', e=>{ const b = e.target.closest('#repLista .rbanc'); if(!b) return;
-  navigator.clipboard.writeText(b.querySelector('span').textContent).then(()=>{ toast('Dados bancários copiados'); b.classList.add('ok'); setTimeout(()=>b.classList.remove('ok'), 1200); }, ()=>toast('Não consegui copiar')); });
+
