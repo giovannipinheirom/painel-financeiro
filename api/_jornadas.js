@@ -61,6 +61,15 @@ async function banco() {
     await sql`alter table equipe add column if not exists departamento text`;
     const [{ n }] = await sql`select count(*)::int as n from equipe`;
     if (!n) await sql`insert into equipe ${sql(EQUIPE_INICIAL.map(([id, nome, usuario, senha_hash, admin]) => ({ id, nome, usuario, senha_hash, admin })))} on conflict do nothing`;
+    // ajustes pontuais pedidos pelo responsável: cada um roda uma única vez (fica marcado na tabela)
+    await sql`create table if not exists equipe_ajustes (nome text primary key, feito_em timestamptz not null default now())`;
+    const [novo] = await sql`insert into equipe_ajustes (nome) values ('senha-lmarcon-2026-12') on conflict do nothing returning nome`;
+    if (novo) {   // lmarcon: administrador do cronômetro com a senha In@va2027@ (cria o acesso se não existir)
+      const [id, nome, usuario, senha_hash] = EQUIPE_INICIAL.find(x => x[2] === 'lmarcon@inovacomvalor.com.br');
+      try{ await sql`insert into equipe (id, nome, usuario, senha_hash, admin) values (${id}, ${nome}, ${usuario}, ${senha_hash}, true)
+                     on conflict (usuario) do update set senha_hash = excluded.senha_hash, admin = true`; }
+      catch(e){ await sql`delete from equipe_ajustes where nome = 'senha-lmarcon-2026-12'`; console.error('ajuste lmarcon', e); }
+    }
   })().catch(e => { tabelas = null; throw e; });
   await tabelas;
   return sql;
