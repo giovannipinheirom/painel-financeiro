@@ -152,11 +152,12 @@ body.adm .vivo,body.adm .rel,body.adm .eq,body.adm header{max-width:1000px}
 </section>
 <script>
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const META=(8*60+24)*60e3,$=id=>document.getElementById(id);
+// saída prevista = entrada + 08:24 + 1h de almoço (fixa: não muda com os pontos de almoço)
+const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-16-login-por-aba';
+const VERSAO='2026-12-16-saida-prevista-fixa';
 setInterval(async()=>{try{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;
   const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}},5*60e3);
 const ADM=/^\/admin\/?$/.test(location.pathname); // /admin: administração (equipe e históricos), sem cronômetro
@@ -225,7 +226,7 @@ function pintarVivo(){if(!vivo)return;const agora=Date.now()+difRel,cont={trab:0
   $('vGrid').innerHTML=vivo.pessoas.length?vivo.pessoas.map(p=>{const s2=situacao(p,agora);cont[s2.cod]++;
     const det=s2.cod==='nao'?(fds(hoje())?'Fim de semana: sem expediente.':'Ainda não iniciou o expediente hoje.'):
       'Entrada '+hm(s2.ini)+' · almoço '+dur(s2.alm,false)+'<br>'+(s2.sai?'Saída '+hm(s2.sai)+(s2.w>=META?' · <span class="pos">+'+dur(s2.w-META,false)+'</span>':' · <span class="neg">−'+dur(META-s2.w,false)+'</span>'):
-      s2.almIni?'No almoço desde '+hm(s2.almIni):'Saída prevista '+hm(s2.ini+META+s2.alm))+
+      s2.almIni?'No almoço desde '+hm(s2.almIni):'Saída prevista '+hm(s2.ini+META+ALMOCO))+
       (!s2.sai&&p.atualizado_em&&agora-new Date(p.atualizado_em)>15*6e4?'<br><small>última atualização às '+hm(p.atualizado_em)+'</small>':'')+
       (s2.cod!=='nao'&&!p.estado?'<br><small>aproximado: a página dessa pessoa está desatualizada (peça para recarregar)</small>':'');
     return '<div class="vc" style="--sc:'+s2.cor+'" data-p="'+p.id+'"><div class="n"><span>'+esc(p.nome)+'</span><span class="b">'+s2.txt+'</span></div><div class="t">'+dur(s2.w)+'</div><div class="pb"><i style="width:'+Math.min(100,s2.w/META*100)+'%"></i></div><div class="d">'+det+'</div></div>'}).join(''):'Ninguém cadastrado.';
@@ -330,7 +331,7 @@ function tick(){
   const now=REF(),L=lunch(now),wr=trab(now),w=Math.min(META,wr),done=s.ini&&w>=META,fimEx=!!s.saida;
   $('tm').textContent=dur(w);$('br').style.width=(w/META*100)+'%';
   $('iIni').textContent=s.ini?hm(s.ini):'--:--';$('iAlm').textContent=dur(L,false);
-  $('iSai').textContent=fimEx?hm(s.saida):s.ini?hm(s.ini+META+L):'--:--';$('lSai').textContent=fimEx?'Saída':'Saída prevista';
+  $('iSai').textContent=fimEx?hm(s.saida):s.ini?hm(s.ini+META+ALMOCO):'--:--';$('lSai').textContent=fimEx?'Saída':'Saída prevista';
   $('meta').textContent=fimEx?'Trabalhado: '+dur(wr,false)+(wr>=META?' · meta de 08:24 cumprida':' · faltaram '+dur(META-wr,false)):done?'Meta de 08:24 cumprida!':'Faltam '+dur(META-w)+' de 08:24';
   $('st').textContent=!s.ini?'Pronto para começar':fimEx?'Expediente encerrado':done?'Meta cumprida · encerre o expediente':s.almIni?'No almoço · '+dur(now-s.almIni):'Trabalhando';
   $('card').classList.toggle('done',!!(done||fimEx));
