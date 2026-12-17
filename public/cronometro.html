@@ -177,7 +177,7 @@ const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-16-so-azul';
+const VERSAO='2026-12-17-sinc-segura';
 // ---- tema (mesma escolha do painel) ----
 const TEMAS=['auto','escuro','azul','claro'],TEMA_NOME={auto:'automático (segue o sistema)',escuro:'escuro',azul:'azul',claro:'claro'};
 function aplicarTema(){const e='azul'; // o sistema usa só o tema azul
@@ -237,10 +237,13 @@ async function entrar(){
 // fim de referência: a saída, se o expediente foi encerrado; senão, agora
 const REF=()=>s.saida||Date.now();
 function trab(now){return s.ini?Math.max(0,now-s.ini-lunch(now)):0}
-async function enviar(){if(!s.ini)return;const now=REF(),w=trab(now);
-  try{await api('POST','',{dia:s.dia,entrada:new Date(s.ini).toISOString(),saida:s.saida?new Date(s.saida).toISOString():null,almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:s.log,estado:{alm:s.alm,almIni:s.almIni,upd:s.upd||Date.now()}});if(!s.sinc){s.sinc=1;guardar()}$('sync').textContent='Salvo no histórico às '+hm(Date.now());carregar()}
+async function enviar(){if(!s.ini)return;const st=s,now=REF(),w=trab(now);
+  // upd = hora da última mudança feita pela pessoa. O servidor recusa um estado mais velho que o gravado
+  // (aparelho desatualizado não apaga a saída nem os almoços registrados em outro aparelho).
+  try{const r=await api('POST','',{dia:st.dia,entrada:new Date(st.ini).toISOString(),saida:st.saida?new Date(st.saida).toISOString():null,almoco_ms:lunch(now),trabalhado_ms:w,concluido:w>=META,eventos:st.log,estado:{alm:st.alm,almIni:st.almIni,upd:st.upd||0}});
+    if(st===s&&r.aplicado!==false){if(!s.sinc){s.sinc=1;guardar()}$('sync').textContent='Salvo no histórico às '+hm(Date.now())}carregar()}
   catch(e){if(eu)$('sync').textContent='Não foi possível salvar agora; tentaremos de novo.'}}
-async function carregar(){try{const {dias}=await api('GET',verPes?'&pessoa='+encodeURIComponent(verPes):'');if(!verPes&&!ADM)sincronizar(dias);
+async function carregar(){try{let {dias}=await api('GET',verPes?'&pessoa='+encodeURIComponent(verPes):'');if(!verPes&&!ADM)sincronizar(dias);dias=dias.filter(d=>d.entrada);
   if(!dias.length){$('hist').textContent='Nenhum dia registrado ainda.';return}
   const tot=dias.reduce((a,d)=>a+d.trabalhado_ms,0);
   $('hist').innerHTML='<table><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Almoço</th><th>Trabalhado</th><th></th></tr>'+dias.map(d=>'<tr><td>'+d.dia.split('-').reverse().join('/')+'</td><td>'+(d.entrada?hm(d.entrada):'--')+'</td><td>'+(d.saida?hm(d.saida):'--')+'</td><td>'+dur(d.almoco_ms,false)+'</td><td class="'+(d.concluido?'ok':'no')+'">'+dur(d.trabalhado_ms,false)+'</td><td>'+(ADM?'<button class="ghost" style="padding:4px 9px;font-size:12px" onclick="apagar(\''+d.dia+'\')">×</button>':'')+'</td></tr>').join('')+'</table><div class="tot">'+dias.length+' dia(s) · total '+dur(tot,false)+' · '+dias.filter(d=>d.concluido).length+' com 08:24 completas</div>'}
@@ -447,15 +450,17 @@ $('ajL').onclick=e=>{
     reg((i<0?'Almoço adicionado: ':'Almoço ajustado: ')+hm(ins[0])+'–'+hm(ins[1]))}
   assin='';tick();
 };
-$('bZer').onclick=async()=>{if(!confirm('Zerar o cronômetro de hoje? Vale também nos outros aparelhos.'))return;const d=s.dia||hoje();s=VAZIO();s.upd=Date.now();guardar();tick();
-  try{await api('DELETE','&dia='+d)}catch(e){}carregar()};
+$('bZer').onclick=async()=>{if(!confirm('Zerar o cronômetro de hoje? Isso apaga o ponto de hoje do histórico e vale também nos outros aparelhos.'))return;const d=s.dia||hoje();s=VAZIO();s.upd=Date.now();guardar();tick();
+  try{await api('POST','',{dia:d,entrada:null,saida:null,almoco_ms:0,trabalhado_ms:0,concluido:false,eventos:[],estado:{alm:[],almIni:null,upd:s.upd}})}catch(e){}carregar()};
 // ---- vários aparelhos (computador e celular): o servidor guarda o dia; o aparelho com a mudança mais nova vence ----
 function sincronizar(dias){
   const d=dias.find(x=>x.dia===hoje()),e=d&&d.estado;
-  if(!d){ // nada no servidor hoje: se este aparelho já tinha enviado, o dia foi zerado em outro aparelho
-    if(s.ini&&s.sinc&&s.dia===hoje()){s=VAZIO();guardar();assin='';tick();$('sync').textContent='O dia foi zerado em outro aparelho.'}else if(s.ini)enviar();return}
+  if(!d){if(s.ini)enviar();return} // nada no servidor hoje (ainda não chegou, ou falhou o envio): manda o deste aparelho
   const srvUpd=e&&e.upd||0;
-  if(!d.entrada||(s.ini&&(s.upd||0)>=srvUpd)){if(s.ini&&(s.upd||0)>srvUpd)enviar();return}
+  if(!d.entrada){ // dia zerado em outro aparelho: só vale se o zerar for mais novo que a última mudança daqui
+    if(s.ini&&srvUpd>(s.upd||0)){s=VAZIO();s.upd=srvUpd;guardar();assin='';tick();$('sync').textContent='O dia foi zerado em outro aparelho.'}
+    else if(s.ini)enviar();return}
+  if(s.ini&&(s.upd||0)>=srvUpd){if((s.upd||0)>srvUpd)enviar();return}
   if(!e&&s.ini)return; // registro de versão antiga, sem os horários exatos: fica o deste aparelho
   const novo={dia:d.dia,ini:+new Date(d.entrada),saida:d.saida?+new Date(d.saida):null,alm:(e&&e.alm)||[],almIni:(e&&e.almIni)||null,log:d.eventos||[],upd:srvUpd,sinc:1,desf:[]};
   if(JSON.stringify([novo.ini,novo.saida,novo.alm,novo.almIni])===JSON.stringify([s.ini,s.saida||null,s.alm,s.almIni||null])){if(!s.sinc||s.upd!==srvUpd){s.sinc=1;s.upd=Math.max(s.upd||0,srvUpd);guardar()}return}

@@ -161,7 +161,7 @@ export async function jornadas(req, res) {
     const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.mes || '') ? req.query.mes + '-01' : null;
     const dias = mes
       ? await sql`select to_char(dia, 'YYYY-MM-DD') as dia, entrada, saida, almoco_ms::float8 as almoco_ms, trabalhado_ms::float8 as trabalhado_ms, concluido, eventos, estado
-                    from jornadas where pessoa = ${pessoa} and dia >= ${mes}::date and dia < (${mes}::date + interval '1 month') order by dia`
+                    from jornadas where pessoa = ${pessoa} and entrada is not null and dia >= ${mes}::date and dia < (${mes}::date + interval '1 month') order by dia`
       : await sql`select to_char(dia, 'YYYY-MM-DD') as dia, entrada, saida, almoco_ms::float8 as almoco_ms, trabalhado_ms::float8 as trabalhado_ms, concluido, eventos, estado
                     from jornadas where pessoa = ${pessoa} order by dia desc limit 90`;
     return res.json({ dias });
@@ -180,11 +180,15 @@ export async function jornadas(req, res) {
       almIni: num(e.almIni),
       upd: num(e.upd),   // quando a pessoa mexeu por último (relógio do aparelho): o aparelho com a mudança mais nova vence
     };
-    await sql`insert into jornadas (pessoa, dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos, estado)
+    // um aparelho desatualizado (ou uma página antiga, sem estado) não sobrescreve uma mudança mais nova:
+    // só grava se a hora da mudança enviada não for anterior à da gravada
+    const r = await sql`insert into jornadas (pessoa, dia, entrada, saida, almoco_ms, trabalhado_ms, concluido, eventos, estado)
               values (${eu.id}, ${b.dia}, ${entrada}, ${saida}, ${ms(b.almoco_ms)}, ${ms(b.trabalhado_ms)}, ${!!b.concluido}, ${sql.json(eventos)}, ${estado ? sql.json(estado) : null})
               on conflict (pessoa, dia) do update set entrada = excluded.entrada, saida = excluded.saida, almoco_ms = excluded.almoco_ms, trabalhado_ms = excluded.trabalhado_ms,
-                concluido = excluded.concluido, eventos = excluded.eventos, estado = excluded.estado, atualizado_em = now()`;
-    return res.json({ ok: true });
+                concluido = excluded.concluido, eventos = excluded.eventos, estado = excluded.estado, atualizado_em = now()
+              where coalesce((jornadas.estado->>'upd')::bigint, 0) <= coalesce((excluded.estado->>'upd')::bigint, 0)
+                and (jornadas.saida is null or excluded.saida is not null or excluded.estado->>'upd' is not null)`;
+    return res.json({ ok: true, aplicado: r.count > 0 });
   }
   if (req.method === 'DELETE') {
     if (!DIA_OK.test(req.query.dia || '')) throw new HttpError(400, 'Dia inválido.');
