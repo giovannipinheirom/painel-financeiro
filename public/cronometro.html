@@ -177,7 +177,7 @@ const ALMOCO=36e5,META=(8*60+24)*60e3,$=id=>document.getElementById(id);
 const VAZIO=()=>({ini:null,alm:[],almIni:null,log:[]});
 let K,s=VAZIO(),eu=null,verPes='';
 // Ao publicar uma versão nova, troque VERSAO: páginas abertas se recarregam sozinhas (o cronômetro fica salvo no navegador).
-const VERSAO='2026-12-17-sinc-segura';
+const VERSAO='2026-12-28-sem-loop';
 // ---- tema (mesma escolha do painel) ----
 const TEMAS=['auto','escuro','azul','claro'],TEMA_NOME={auto:'automático (segue o sistema)',escuro:'escuro',azul:'azul',claro:'claro'};
 function aplicarTema(){const e='azul'; // o sistema usa só o tema azul
@@ -191,7 +191,7 @@ function aplicarTema(){const e='azul'; // o sistema usa só o tema azul
   $('bTema').title='Tema: '+TEMA_NOME[e]+'. Clique para trocar'}
 $('bTema').onclick=()=>{let e='auto';try{e=localStorage.getItem('tema')||'auto'}catch(x){}e=TEMAS[(TEMAS.indexOf(e)+1)%TEMAS.length];try{localStorage.setItem('tema',e)}catch(x){}aplicarTema()};
 aplicarTema();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicarTema)}catch(x){}
-setInterval(async()=>{try{const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;
+setInterval(async()=>{try{if(document.visibilityState!=='visible')return;const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;
   const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO)location.reload()}catch(e){}},5*60e3);
 const ADM=/^\/admin\/?$/.test(location.pathname); // /admin: administração (equipe e históricos), sem cronômetro
 if(ADM){document.title='Inova com Valor · Administração do cronômetro';$('lTit').textContent='Administração do cronômetro';$('lSub').textContent='Acesso restrito aos administradores.'}
@@ -199,7 +199,11 @@ const save=()=>{s.upd=Date.now();localStorage.setItem(K,JSON.stringify(s));envia
 const guardar=()=>localStorage.setItem(K,JSON.stringify(s)); // grava só neste aparelho (sem mudar a hora da última alteração)
 const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 // q: parâmetros extras, ex. '&acao=eu'. Erros com .msg vêm do servidor.
-async function api(m,q,b){const r=await fetch('/api/agenda?jornadas=1'+(q||''),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});
+// trava contra repetição: no máximo 30 chamadas por minuto (o plano gratuito da Vercel tem limite mensal de chamadas)
+const CHAMADAS=[];
+async function api(m,q,b){const ag=Date.now();while(CHAMADAS.length&&ag-CHAMADAS[0]>60e3)CHAMADAS.shift();
+  if(!/acao=(login|eu|sair)/.test(q||'')){if(CHAMADAS.length>=30)throw {msg:'Muitas atualizações seguidas; tentaremos de novo em instantes.'};CHAMADAS.push(ag)}
+  const r=await fetch('/api/agenda?jornadas=1'+(q||''),{method:m,credentials:'same-origin',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});
   const j=await r.json().catch(()=>({}));
   if(r.status===401&&!/acao=login/.test(q||'')){mostrarLogin();throw {msg:'Sessão expirada.'}}
   if(!r.ok)throw {msg:j.erro||'Erro. Tente de novo.'};return j}
@@ -223,7 +227,7 @@ async function entrar(){
   $('login').hidden=true;$('usr').hidden=false;$('histBox').hidden=ADM;$('card').hidden=ADM;
   $('usrNome').textContent='Olá, '+eu.nome;$('bSair').hidden=eu.id==='consultor';
   if(ADM){document.body.classList.add('adm');['eq','vivo','rel'].forEach(i=>$(i).hidden=false);if(!$('rMes').value)$('rMes').value=hoje().slice(0,7);carregarEquipe();aoVivo();
-    if(!rodando){rodando=1;setInterval(()=>{if(eu)pintarVivo()},1000);setInterval(()=>{if(eu)aoVivo()},30e3)}return}
+    if(!rodando){rodando=1;setInterval(()=>{if(eu)pintarVivo()},1000);setInterval(()=>{if(eu&&document.visibilityState==='visible')aoVivo()},60e3)}return}
   // cada pessoa guarda o próprio cronômetro neste navegador (o do consultor herda a chave antiga)
   K='cronometro-ponto-'+eu.id;
   if(eu.id==='consultor'&&!localStorage.getItem(K)&&localStorage.getItem('cronometro-ponto'))localStorage.setItem(K,localStorage.getItem('cronometro-ponto'));
@@ -454,6 +458,7 @@ $('bZer').onclick=async()=>{if(!confirm('Zerar o cronômetro de hoje? Isso apaga
   try{await api('POST','',{dia:d,entrada:null,saida:null,almoco_ms:0,trabalhado_ms:0,concluido:false,eventos:[],estado:{alm:[],almIni:null,upd:s.upd}})}catch(e){}carregar()};
 // ---- vários aparelhos (computador e celular): o servidor guarda o dia; o aparelho com a mudança mais nova vence ----
 function sincronizar(dias){
+  if(s.ini&&s.dia&&s.dia!==hoje()){enviar();s=VAZIO();guardar();assin='';tick();return} // aba aberta de um dia para o outro
   const d=dias.find(x=>x.dia===hoje()),e=d&&d.estado;
   if(!d){if(s.ini)enviar();return} // nada no servidor hoje (ainda não chegou, ou falhou o envio): manda o deste aparelho
   const srvUpd=e&&e.upd||0;
